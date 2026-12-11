@@ -1,0 +1,33 @@
+# 本地配置（含真实群号 / token，绝不入库）
+**/config.json
+**/config.local.json
+
+# Python
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/
+**/.env
+
+# 运行产物：data/ 下只放行两个版本都需要的 10 个数据文件
+**/data/*
+!**/data/cities_ats.json
+!**/data/cities_eu.json
+!**/data/locations_ets2.json
+!**/data/locations_promods.json
+!**/data/map_bg_ets.jpg
+!**/data/map_bg_promods.jpg
+!**/data/map_calib_ets.json
+!**/data/map_calib_promods.json
+!**/data/map_meta_ets.json
+!**/data/map_meta_promods.json
+
+# 本地打包产物
+*.tar.gz
+*.zip
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

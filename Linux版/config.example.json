@@ -1,0 +1,13 @@
+{
+  "ws_url": "ws://127.0.0.1:3001",
+  "access_token": "",
+  "prefixes": ["欧卡", "/欧卡"],
+  "group_whitelist": [],
+  "private_chat": false,
+  "game": "ETS2",
+  "send_avatar": false,
+  "cooldown_seconds": 3,
+  "cache_seconds": 60,
+  "request_timeout": 15,
+  "max_servers": 0
+}
