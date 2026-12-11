@@ -41,7 +41,7 @@
 │   ├── map_icons/      # 官方 POI 图标缓存（道路编号/货场/特殊地点，运行时下载）
 │   ├── avatars/        # 玩家头像缓存（定位图底部信息栏用）
 │   ├── map_bg_ets.jpg / map_bg_promods.jpg  # 路况底图（bake_map.py 生成）
-│   ├── map_meta_*.json / map_calib_*.json   # 底图变换参数与校准点（bake_map.py 生成）
+│   ├── map_meta_*.json                     # 底图裁剪范围（bake_map.py 生成）
 │   ├── heat_*.jpg      # 运行时生成：各服务器热度图
 │   ├── server_dashboard.jpg # 运行时生成：服务器状态/趋势图
 │   ├── loc_*.jpg       # 运行时生成：定位位置特写图

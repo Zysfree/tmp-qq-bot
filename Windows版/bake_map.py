@@ -1,15 +1,13 @@
 # -*- coding: utf-8 -*-
-"""烘焙地图底图：官�?TMP 瓦片(level3 路网) + 城市标签，输�?JPEG 底图�?
+"""烘焙地图底图：官方 TMP 瓦片(level3 路网) + 城市标签，输出 JPEG 底图。
 用法：python bake_map.py [ets|promods|all]
-输出：data/map_bg_ets.jpg / data/map_bg_promods.jpg（宽 2400，黑�?+ 黄色路网 + 城名�?同时输出 data/map_meta_<type>.json（crop 范围，供运行时把游戏坐标映射到像素）�?"""
+输出：data/map_bg_ets.jpg / data/map_bg_promods.jpg（宽 2400，黑底 + 黄色路网 + 城名），同时输出 data/map_meta_<type>.json（crop 范围，供运行时把游戏坐标映射到像素）。"""
 from __future__ import annotations
 
 import io
 import json
-import math
 import sys
 import time
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -32,7 +30,7 @@ ROAD_YELLOW = (255, 198, 56)
 
 
 def _tint_roads(tile: Image.Image) -> Image.Image:
-    """白色路网 �?黄色；POI 图标等彩色像素保持不变。"""
+    """白色路网 → 黄色；POI 图标等彩色像素保持不变。"""
     r, g, b, a = tile.convert("RGBA").split()
     bright = ImageChops.multiply(
         r.point(lambda v: 255 if v > 175 else 0),
@@ -111,28 +109,9 @@ def cities_of(loc: list[dict]):
     return out
 
 
-def write_calib(map_type: str) -> None:
-    """城市对：地图世界坐标 <-> 游戏坐标（用于运行时校准玩家位置）。"""
-    loc = load_locations(map_type)
-    game = {}
-    cities = json.loads((DATA / "cities_eu.json").read_text(encoding="utf-8"))["citiesList"]
-    for c in cities:
-        key = (c.get("realName") or "").strip().lower()
-        if key and key not in game:
-            game[key] = [float(c["x"]), float(c["z"])]
-    pairs = []
-    for name, mx, my in cities_of(loc):
-        g = game.get(name.strip().lower())
-        if g:
-            pairs.append([g[0], g[1], mx, my])
-    out = DATA / f"map_calib_{map_type}.json"
-    out.write_text(json.dumps(pairs), encoding="utf-8")
-    print(f"[{map_type}] calib pairs {len(pairs)} -> {out}")
-
 
 def bake(map_type: str) -> None:
     t0 = time.time()
-    write_calib(map_type)
     loc = load_locations(map_type)
     cities = cities_of(loc)
     xs = [c[1] for c in cities]

@@ -48,15 +48,6 @@ SERVER_NAMES = {
     "51": ("ProMods Arcade", "EU ProMods Arcade"),
 }
 
-# Trucky 路况接口：服务器别名 -> (全名, 简称)，仅 ETS2
-TRAFFIC_SERVERS = (
-    ("sim1", "Simulation 1", "EU SIM 1"),
-    ("sim2", "Simulation 2", "EU SIM 2"),
-    ("eupromods1", "ProMods", "ProMods"),
-    ("arc1", "Arcade", "Arcade"),
-)
-TRUCKY_BASES = ("https://api.truckyapp.com", "https://api.114512.xyz/trucky")
-
 MAP_CACHE_SECONDS = 8.0
 _DEFAULT_HEADERS = {
     "User-Agent": "ets2-qq-bot/1.0 (SnowLuma OneBot v11)",
@@ -159,22 +150,6 @@ class OnlineTracker:
             except (KeyError, TypeError, ValueError):
                 continue
         return players
-
-    async def traffic_top(self, server: str) -> list[dict]:
-        """Trucky 路况热点（每服务器前 10 个热点区域）；失败抛 TMPError。"""
-        path = f"/v2/traffic/top?game=ets2&server={server}"
-        last_error: Exception | None = None
-        for base in TRUCKY_BASES:
-            try:
-                payload = await self._get_json(base + path)
-            except TMPError as exc:
-                last_error = exc
-                continue
-            items = payload.get("response")
-            if isinstance(items, list):
-                return items
-            last_error = TMPError("路况接口返回格式异常")
-        raise TMPError(f"路况数据不可用：{last_error}")
 
     async def locate(self, tmp_id) -> dict[str, Any]:
         """查询玩家在线状态与位置。
@@ -302,24 +277,15 @@ class OnlineTracker:
         """按游戏坐标取最近城市：x=东西向(axisX)，y=南北向(axisY)。"""
         if x is None or y is None:
             return None
-        cities = self._load_cities().get(game) or []
         best = None
         best_dist = None
-        for c in cities:
-            try:
-                cx = float(c.get("x") or 0)
-                cy = float(c.get("z") or 0)
-            except (TypeError, ValueError):
-                continue
-            dist = (x - cx) ** 2 + (y - cy) ** 2
+        for c in self.city_points(game):
+            dist = (x - c["x"]) ** 2 + (y - c["z"]) ** 2
             if best_dist is None or dist < best_dist:
                 best, best_dist = c, dist
         if best is None:
             return None
-        return {
-            "name": str(best.get("realName") or ""),
-            "country": str(best.get("country") or "").title(),
-        }
+        return {"name": best["name"], "country": best["country"]}
 
     # ------------------------------------------------------------ 官方接口兜底
 
@@ -418,7 +384,7 @@ def _heading_deg(value) -> float | None:
     return v % 360.0
 
 
-def fmt_online_section(loc: dict | None, source: str = "") -> str:
+def fmt_online_section(loc: dict | None) -> str:
     """在线状态段落（不含标题），loc=None 表示查询失败。"""
     if loc is None:
         return "状态：暂时无法查询"
@@ -440,8 +406,3 @@ def fmt_online_section(loc: dict | None, source: str = "") -> str:
     if loc.get("source") == "Trucky":
         lines.append("（数据来源：TruckyApp）")
     return "\n".join(lines)
-
-
-def fmt_location(loc: dict | None, tmp_id) -> str:
-    """独立的「定位」输出（带标题与 TMP ID）。"""
-    return f"【在线定位】\nTMP ID：{tmp_id}\n" + fmt_online_section(loc)

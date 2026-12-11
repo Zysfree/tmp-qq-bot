@@ -109,6 +109,9 @@ TRAFFIC_ACTIONS = {
     "traffic_a": ("arc1",),
 }
 
+# 命令词 -> 内部动作名（预建，避免每条消息线性遍历 ALIASES）
+ACTION_OF_WORD = {word: name for name, words in ALIASES.items() for word in words}
+
 
 # ---------------------------------------------------------------- 工具函数
 
@@ -240,113 +243,145 @@ def _fmt_time(value) -> str | None:
     return s[:19]
 
 
-def fmt_player(player: dict, extra: dict | None = None) -> str:
-    """玩家详情；extra 为 EVM 详情（里程、最后在线、VTC 加入时间/历史等），
-    None 或空字段自动跳过（未公开的信息不显示）。"""
+def player_facts(player: dict, extra: dict | None = None) -> dict:
+    """把玩家信息整理成渲染无关的事实字典；未公开的字段为 None/空。"""
     extra = extra or {}
-    lines = ["【玩家信息】"]
-    lines.append(f"昵称：{player.get('name') or extra.get('name') or '未知'}")
-    lines.append(f"TMP ID：{player.get('id')}")
-    steam = player.get("steamID64") or extra.get("steamId")
-    if steam:
-        lines.append(f"SteamID64：{steam}")
-    join_date = str(player.get("joinDate") or "")[:10]
-    if join_date:
-        lines.append(f"注册日期：{join_date}")
-    group = player.get("groupName") or extra.get("groupName")
-    if group:
-        lines.append(f"身份：{group}")
+    facts: dict = {}
+    facts["steam"] = player.get("steamID64") or extra.get("steamId")
+    facts["join_date"] = str(player.get("joinDate") or "")[:10]
+    facts["group"] = player.get("groupName") or extra.get("groupName")
+    facts["sponsor"] = None
     if extra.get("isSponsor") and not extra.get("sponsorHide"):
-        amount = extra.get("sponsorCumulativeAmount")
-        lines.append("赞助者" + (f"（累计 {amount}）" if amount else ""))
-
-    total = _fmt_km(extra.get("mileage"))
-    if total:
-        lines.append(f"总里程：{total}")
+        facts["sponsor"] = str(extra.get("sponsorCumulativeAmount") or "")
+    facts["total"] = _fmt_km(extra.get("mileage"))
     ets = _fmt_km(extra.get("mileageEts2"))
     ats = _fmt_km(extra.get("mileageAts"))
-    if ets or ats:
-        parts = [p for p in (f"ETS2 {ets}" if ets else "", f"ATS {ats}" if ats else "") if p]
-        lines.append("里程明细：" + " / ".join(parts))
-    today = _fmt_km(extra.get("todayMileage"))
-    if today:
-        lines.append(f"今日里程：{today}")
+    facts["mileage_parts"] = " / ".join(
+        part
+        for part in (f"ETS2 {ets}" if ets else "", f"ATS {ats}" if ats else "")
+        if part
+    )
+    facts["today"] = _fmt_km(extra.get("todayMileage"))
     today_ets = _fmt_km(extra.get("todayMileageEts2"))
     today_ats = _fmt_km(extra.get("todayMileageAts"))
-    if today_ets or today_ats:
-        parts = [
-            p
-            for p in (f"ETS2 {today_ets}" if today_ets else "", f"ATS {today_ats}" if today_ats else "")
-            if p
-        ]
-        lines.append("今日明细：" + " / ".join(parts))
-    last = _fmt_time(extra.get("lastOnlineTime"))
-    if last:
-        lines.append(f"最后在线：{last}")
+    facts["today_parts"] = " / ".join(
+        part
+        for part in (
+            f"ETS2 {today_ets}" if today_ets else "",
+            f"ATS {today_ats}" if today_ats else "",
+        )
+        if part
+    )
+    facts["last"] = _fmt_time(extra.get("lastOnlineTime"))
 
     vtc = player.get("vtc") or {}
+    facts["vtc"] = None
     if vtc.get("inVTC"):
-        name = vtc.get("name") or extra.get("vtcName") or ""
-        tag = vtc.get("tag") or ""
-        head = f"VTC：{tag} " if tag else "VTC："
-        details = []
-        vid = vtc.get("id") or extra.get("vtcId")
-        if vid:
-            details.append(f"ID {vid}")
-        member = vtc.get("memberID") or extra.get("vtcMemberId")
-        if member:
-            details.append(f"成员号 {member}")
-        join_t = _fmt_time(extra.get("vtcJoinTime"))
-        if join_t:
-            details.append(f"加入时间 {join_t}")
-        role = extra.get("vtcRole")
-        if role:
-            details.append(f"身份 {role}")
-        lines.append(head + name + (f"（{'，'.join(details)}）" if details else ""))
-    else:
-        lines.append("VTC：未加入车队")
+        facts["vtc"] = {
+            "tag": vtc.get("tag") or "",
+            "name": vtc.get("name") or extra.get("vtcName") or "",
+            "id": vtc.get("id") or extra.get("vtcId"),
+            "member": vtc.get("memberID") or extra.get("vtcMemberId"),
+            "role": extra.get("vtcRole"),
+            "join": _fmt_time(extra.get("vtcJoinTime")),
+        }
 
-    history = extra.get("vtcHistory") or player.get("vtcHistory") or []
-    shown = 0
-    for item in history:
+    facts["history"] = []
+    for item in extra.get("vtcHistory") or player.get("vtcHistory") or []:
         if not isinstance(item, dict):
             continue
         name = item.get("vtcName") or item.get("name")
         if not name:
             continue
-        joined = _fmt_time(item.get("joinTime") or item.get("vtcJoinTime"))
-        left = _fmt_time(item.get("leaveTime"))
-        tail = ""
-        if joined and left:
-            tail = f"（加入 {joined}，离开 {left}）"
-        elif joined:
-            tail = f"（加入 {joined}）"
-        elif left:
-            tail = f"（离开 {left}）"
-        lines.append(f"VTC历史：{name}{tail}")
-        shown += 1
-        if shown >= 5:
+        facts["history"].append(
+            {
+                "name": name,
+                "joined": _fmt_time(item.get("joinTime") or item.get("vtcJoinTime")),
+                "left": _fmt_time(item.get("leaveTime")),
+            }
+        )
+        if len(facts["history"]) >= 5:
             break
 
+    facts["ban"] = None
     if not extra.get("banHide"):
         if player.get("banned"):
-            until = _fmt_time(player.get("bannedUntil"))
-            lines.append("封禁：当前封禁中" + (f"（至 {until}）" if until else ""))
+            facts["ban"] = ("banned", _fmt_time(player.get("bannedUntil")))
         elif player.get("bansCount"):
-            lines.append(f"封禁：历史 {int(player['bansCount'])} 次，当前正常")
+            facts["ban"] = ("history", int(player["bansCount"]))
         elif "banned" in player or "bansCount" in player:
-            lines.append("封禁：无")
+            facts["ban"] = ("none", None)
 
-    achievements = player.get("achievements") or extra.get("achievements") or []
-    awards = player.get("awards") or []
-    if achievements or awards:
-        lines.append(f"成就 {len(achievements)} 项 · 奖项 {len(awards)} 项")
+    facts["achievements"] = len(player.get("achievements") or extra.get("achievements") or [])
+    facts["awards"] = len(player.get("awards") or [])
+    return facts
+
+
+def fmt_player(player: dict, extra: dict | None = None) -> str:
+    """玩家详情（文本版；图片渲染失败时兜底用）。"""
+    extra = extra or {}
+    facts = player_facts(player, extra)
+    lines = ["【玩家信息】"]
+    lines.append(f"昵称：{player.get('name') or extra.get('name') or '未知'}")
+    lines.append(f"TMP ID：{player.get('id')}")
+    if facts["steam"]:
+        lines.append(f"SteamID64：{facts['steam']}")
+    if facts["join_date"]:
+        lines.append(f"注册日期：{facts['join_date']}")
+    if facts["group"]:
+        lines.append(f"身份：{facts['group']}")
+    if facts["sponsor"] is not None:
+        lines.append("赞助者" + (f"（累计 {facts['sponsor']}）" if facts["sponsor"] else ""))
+    if facts["total"]:
+        lines.append(f"总里程：{facts['total']}")
+    if facts["mileage_parts"]:
+        lines.append("里程明细：" + facts["mileage_parts"])
+    if facts["today"]:
+        lines.append(f"今日里程：{facts['today']}")
+    if facts["today_parts"]:
+        lines.append("今日明细：" + facts["today_parts"])
+    if facts["last"]:
+        lines.append(f"最后在线：{facts['last']}")
+    vtc = facts["vtc"]
+    if vtc:
+        details = []
+        if vtc["id"]:
+            details.append(f"ID {vtc['id']}")
+        if vtc["member"]:
+            details.append(f"成员号 {vtc['member']}")
+        if vtc["join"]:
+            details.append(f"加入时间 {vtc['join']}")
+        if vtc["role"]:
+            details.append(f"身份 {vtc['role']}")
+        head = f"VTC：{vtc['tag']} " if vtc["tag"] else "VTC："
+        lines.append(head + str(vtc["name"]) + (f"（{'，'.join(details)}）" if details else ""))
+    else:
+        lines.append("VTC：未加入车队")
+    for item in facts["history"]:
+        tail = ""
+        if item["joined"] and item["left"]:
+            tail = f"（加入 {item['joined']}，离开 {item['left']}）"
+        elif item["joined"]:
+            tail = f"（加入 {item['joined']}）"
+        elif item["left"]:
+            tail = f"（离开 {item['left']}）"
+        lines.append(f"VTC历史：{item['name']}{tail}")
+    ban = facts["ban"]
+    if ban and ban[0] == "banned":
+        lines.append("封禁：当前封禁中" + (f"（至 {ban[1]}）" if ban[1] else ""))
+    elif ban and ban[0] == "history":
+        lines.append(f"封禁：历史 {ban[1]} 次，当前正常")
+    elif ban:
+        lines.append("封禁：无")
+    if facts["achievements"] or facts["awards"]:
+        lines.append(f"成就 {facts['achievements']} 项 · 奖项 {facts['awards']} 项")
     return "\n".join(lines)
 
 
 def player_rows(player: dict, extra: dict | None = None, loc: dict | None = None) -> list[tuple[str, str]]:
     """玩家卡片行：(标签, 值)，未公开的字段自动跳过。"""
     extra = extra or {}
+    facts = player_facts(player, extra)
     rows: list[tuple[str, str]] = []
     if loc is None:
         status = "未知（在线接口异常）"
@@ -357,99 +392,56 @@ def player_rows(player: dict, extra: dict | None = None, loc: dict | None = None
     else:
         status = "离线"
     rows.append(("在线状态", status))
-    steam = player.get("steamID64") or extra.get("steamId")
-    if steam:
-        rows.append(("SteamID64", str(steam)))
-    join_date = str(player.get("joinDate") or "")[:10]
-    if join_date:
-        rows.append(("注册日期", join_date))
-    group = player.get("groupName") or extra.get("groupName")
-    if group:
-        rows.append(("身份", str(group)))
-    if extra.get("isSponsor") and not extra.get("sponsorHide"):
-        amount = extra.get("sponsorCumulativeAmount")
-        rows.append(("赞助者", f"是（累计 {amount}）" if amount else "是"))
-    total = _fmt_km(extra.get("mileage"))
-    if total:
-        rows.append(("总里程", str(total)))
-    today = _fmt_km(extra.get("todayMileage"))
-    if today:
-        rows.append(("今日里程", str(today)))
-    last = _fmt_time(extra.get("lastOnlineTime"))
-    if last:
-        rows.append(("最后在线", str(last)))
-    vtc = player.get("vtc") or {}
-    if vtc.get("inVTC"):
-        name = vtc.get("name") or extra.get("vtcName") or ""
-        tag = vtc.get("tag") or ""
+    if facts["steam"]:
+        rows.append(("SteamID64", str(facts["steam"])))
+    if facts["join_date"]:
+        rows.append(("注册日期", facts["join_date"]))
+    if facts["group"]:
+        rows.append(("身份", str(facts["group"])))
+    if facts["sponsor"] is not None:
+        rows.append(("赞助者", f"是（累计 {facts['sponsor']}）" if facts["sponsor"] else "是"))
+    if facts["total"]:
+        rows.append(("总里程", str(facts["total"])))
+    if facts["today"]:
+        rows.append(("今日里程", str(facts["today"])))
+    if facts["last"]:
+        rows.append(("最后在线", str(facts["last"])))
+    vtc = facts["vtc"]
+    if vtc:
         details = []
-        vid = vtc.get("id") or extra.get("vtcId")
-        if vid:
-            details.append(f"ID {vid}")
-        member = vtc.get("memberID") or extra.get("vtcMemberId")
-        if member:
-            details.append(f"成员号 {member}")
-        role = extra.get("vtcRole")
-        value = (f"{tag} " if tag else "") + str(name)
+        if vtc["id"]:
+            details.append(f"ID {vtc['id']}")
+        if vtc["member"]:
+            details.append(f"成员号 {vtc['member']}")
+        value = (f"{vtc['tag']} " if vtc["tag"] else "") + str(vtc["name"])
         if details:
             value += f"（{'，'.join(details)}）"
         rows.append(("VTC", value))
-        if role:
-            rows.append(("VTC 角色", str(role)))
-        join_t = _fmt_time(extra.get("vtcJoinTime"))
-        if join_t:
-            rows.append(("VTC 加入时间", str(join_t)))
+        if vtc["role"]:
+            rows.append(("VTC 角色", str(vtc["role"])))
+        if vtc["join"]:
+            rows.append(("VTC 加入时间", str(vtc["join"])))
     else:
         rows.append(("VTC", "未加入车队"))
-    history = extra.get("vtcHistory") or player.get("vtcHistory") or []
-    shown = 0
-    for item in history:
-        if not isinstance(item, dict):
-            continue
-        name = item.get("vtcName") or item.get("name")
-        if not name:
-            continue
-        joined = _fmt_time(item.get("joinTime") or item.get("vtcJoinTime"))
-        left = _fmt_time(item.get("leaveTime"))
+    for index, item in enumerate(facts["history"], 1):
         tail = ""
-        if joined and left:
-            tail = f"（{joined} ~ {left}）"
-        elif joined:
-            tail = f"（加入 {joined}）"
-        elif left:
-            tail = f"（离开 {left}）"
-        rows.append((f"VTC 历史 {shown + 1}", f"{name}{tail}"))
-        shown += 1
-        if shown >= 5:
-            break
-    if not extra.get("banHide"):
-        if player.get("banned"):
-            until = _fmt_time(player.get("bannedUntil"))
-            rows.append(("封禁", "当前封禁中" + (f"（至 {until}）" if until else "")))
-        elif player.get("bansCount"):
-            rows.append(("封禁", f"历史 {int(player['bansCount'])} 次，当前正常"))
-        elif "banned" in player or "bansCount" in player:
-            rows.append(("封禁", "无"))
-    achievements = player.get("achievements") or extra.get("achievements") or []
-    awards = player.get("awards") or []
-    if achievements or awards:
-        rows.append(("成就 / 奖项", f"{len(achievements)} 项 / {len(awards)} 项"))
+        if item["joined"] and item["left"]:
+            tail = f"（{item['joined']} ~ {item['left']}）"
+        elif item["joined"]:
+            tail = f"（加入 {item['joined']}）"
+        elif item["left"]:
+            tail = f"（离开 {item['left']}）"
+        rows.append((f"VTC 历史 {index}", f"{item['name']}{tail}"))
+    ban = facts["ban"]
+    if ban and ban[0] == "banned":
+        rows.append(("封禁", "当前封禁中" + (f"（至 {ban[1]}）" if ban[1] else "")))
+    elif ban and ban[0] == "history":
+        rows.append(("封禁", f"历史 {ban[1]} 次，当前正常"))
+    elif ban:
+        rows.append(("封禁", "无"))
+    if facts["achievements"] or facts["awards"]:
+        rows.append(("成就 / 奖项", f"{facts['achievements']} 项 / {facts['awards']} 项"))
     return rows
-
-
-def fmt_heat(stats: dict) -> str:
-    lines = [f"【路况热点】{stats['generated']} · {stats['servers']} 个服务器"]
-    for label, players, hot in stats["groups"]:
-        if not players:
-            lines.append(f"{label}：暂时无法获取在线数据")
-            continue
-        parts = [f"{name} {cnt}" for name, cnt in hot[:3]]
-        line = f"{label}：{players} 人在线"
-        if parts:
-            line += " · " + " · ".join(parts)
-        lines.append(line)
-    lines.append("图：红点 = 玩家，红色光晕 = 密度，底图 TruckersMP 官方地图")
-    return "\n".join(lines)
 
 
 def fmt_servers(servers: list, game: str, max_servers: int) -> str:
@@ -650,20 +642,22 @@ class Bot:
         assert self.ob is not None
         segs: list[dict] = []
         if images:
+            # images 与 image 二选一：调用方不要同时传，这里以 images 为准
             for item in images:
                 segs.append({"type": "image", "data": {"file": _image_file(item)}})
         elif image and (force_image or self.send_avatar):
             segs.append({"type": "image", "data": {"file": _image_file(image)}})
+        if text:
+            segs.append({"type": "text", "data": {"text": text}})
+        if not segs:
+            return
         async with _SEND_LOCK:
             await _pace_send()
             if ev.get("message_type") == "group":
-                if text:
-                    segs.append({"type": "text", "data": {"text": text}})
                 await self.ob.call(
                     "send_group_msg", group_id=ev.get("group_id"), message=segs
                 )
             else:
-                segs.append({"type": "text", "data": {"text": text}})
                 await self.ob.call(
                     "send_private_msg", user_id=ev.get("user_id"), message=segs
                 )
@@ -700,15 +694,13 @@ class Bot:
                 return
 
             cmd, args = parsed
-            action = next(
-                (name for name, words in ALIASES.items() if cmd in words), None
-            )
+            action = ACTION_OF_WORD.get(cmd)
             if action is None:
                 return  # 不在命令列表里的闲聊：静默不回复
 
             user = str(ev.get("user_id"))
             now = time.monotonic()
-            if action and (action in TRAFFIC_ACTIONS or action in ("servers", "online", "query")) and self.cooldown:
+            if (action in TRAFFIC_ACTIONS or action in ("servers", "online", "query")) and self.cooldown:
                 last = self.cooldowns.get(user)
                 if last is not None and now - last < self.cooldown:
                     if now - last > 1:
@@ -717,6 +709,12 @@ class Bot:
                         )
                     return
                 self.cooldowns[user] = now
+                if len(self.cooldowns) > 1000:
+                    self.cooldowns = {
+                        uid: at
+                        for uid, at in self.cooldowns.items()
+                        if now - at < self.cooldown * 4
+                    }
 
             await self._dispatch(ev, action, args)
         except asyncio.CancelledError:
@@ -759,9 +757,11 @@ class Bot:
         if self.cache_seconds > 0:
             self.cache[key] = (now + self.cache_seconds, value)
             if len(self.cache) > 512:
-                self.cache = {
-                    k: v for k, v in self.cache.items() if v[0] > now
-                }
+                live = {k: v for k, v in self.cache.items() if v[0] > now}
+                if len(live) > 512:
+                    keep = sorted(live.items(), key=lambda kv: kv[1][0])[-512:]
+                    live = dict(keep)
+                self.cache = live
         return value
 
     async def _get_player(self, key: str) -> dict:
@@ -928,7 +928,7 @@ class Bot:
             servers = await self._cached(("servers", "evm"), self.tracker.server_list)
         except TMPError as exc:
             log.warning("EVM 服务器列表不可用（%s），改用官方 API", exc)
-        if servers is None:
+        if not servers:
             try:
                 servers = await self._cached(
                     ("servers", self.game), self.tmp.get_servers

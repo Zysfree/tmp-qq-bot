@@ -1,18 +1,15 @@
 # -*- coding: utf-8 -*-
 
-"""路况热点图渲染：把在线玩家按游戏坐标画到 TruckersMP 官方地图底图上��?
+"""路况热点图渲染：把在线玩家按游戏坐标画到 TruckersMP 官方地图底图上。
 
-
-底图（路�?+ 城市名）�?bake_map.py 预先生成�?
+底图（路网 + 城市名）由 bake_map.py 预先生成：
   data/map_bg_{ets|promods}.jpg
-
   data/map_meta_{ets|promods}.json   # 裁剪范围/缩放
 
-  data/map_calib_{ets|promods}.json  # 城市对（游戏坐标 <-> 地图世界坐标�?
-
-
-每个服务器渲染一张图：红�?玩家，红色光�?密度，热点城市带人数标签�?
+每个服务器渲染一张图：红色玩家、红色光晕密度，热点城市带人数标签。
 """
+
+
 
 from __future__ import annotations
 
@@ -48,9 +45,9 @@ _AVATAR_WARNED: set[str] = set()
 
 
 
-# 官方地图瓦片（level3 = 路网；与 bake_map.py 保持丢�致）
+# 官方地图瓦片（level3 = 路网；与 bake_map.py 保持一致）
 
-# 瓦片网格：gx �?{xMin + 9k}, gy �?{yMin + 9k}；瓦片世界坐标中�?= 1000*g + offset + 4000
+# 瓦片网格：gx = {xMin + 9k}, gy = {yMin + 9k}；瓦片世界坐标中心 = 1000*g + offset + 4000
 
 TILE = {
 
@@ -68,21 +65,10 @@ LEVEL = 3
 
 UNIT = 9000.0
 
-# 国家级边界线：level2 瓦片（每�?3000 地图单位，网格步�?3，起点同 gx0/gy0�?
-BORDER_LEVEL = 2
-
-BORDER_UNIT = 3000.0
-
-BORDER_STEP = 3
-
-
-
-ROAD_YELLOW = (255, 198, 56)
-
-BORDER_WHITE = (238, 243, 250)
 
 BG_COLOR = (8, 8, 10)
 
+ROAD_YELLOW = (255, 198, 56)
 
 
 FONT_CANDIDATES = (
@@ -221,32 +207,6 @@ def _game_cities() -> list[tuple[float, float, str]]:
 
 
 
-def _fit(pairs: list[list[float]]):
-
-    n = len(pairs)
-
-    sx = sum(p[0] for p in pairs); sy = sum(p[2] for p in pairs)
-
-    sx2 = sum(p[0] * p[0] for p in pairs); sxy = sum(p[0] * p[2] for p in pairs)
-
-    a = (n * sxy - sx * sy) / (n * sx2 - sx * sx) if (n * sx2 - sx * sx) else 1.0
-
-    b = (sy - a * sx) / n
-
-    sz = sum(p[1] for p in pairs); syy = sum(p[3] for p in pairs)
-
-    sz2 = sum(p[1] * p[1] for p in pairs); szy = sum(p[1] * p[3] for p in pairs)
-
-    c = (n * szy - sz * syy) / (n * sz2 - sz * sz) if (n * sz2 - sz * sz) else 1.0
-
-    d = (syy - c * sz) / n
-
-    return a, b, c, d
-
-
-
-
-
 def _transform_factory(map_type: str):
 
     """游戏坐标 → TMP 地图坐标：直接一致；仅英国区域按官方 0.75 缩放平移。
@@ -272,9 +232,48 @@ def _transform_factory(map_type: str):
     return _cache[key]
 
 
+def _locations(map_type: str) -> tuple[list[tuple[str, float, float]], list[tuple[str, float, float]]]:
+    """一次解析官方 locations：返回 (城市, POI)，元素均为 (名称, 地图x, 地图y)。"""
+    key = f"locations:{map_type}"
+    if key in _cache:
+        return _cache[key]  # type: ignore[return-value]
+    fname = "locations_ets2.json" if map_type == "ets" else f"locations_{map_type}.json"
+    path = DATA_DIR / fname
+    cities: list[tuple[str, float, float]] = []
+    pois: list[tuple[str, float, float]] = []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = []
+    stack = list(data) if isinstance(data, list) else []
+    while stack:
+        node = stack.pop()
+        if not isinstance(node, dict):
+            continue
+        if isinstance(node.get("pois"), list):
+            stack.extend(node["pois"])
+        name = node.get("name")
+        px, py = node.get("x"), node.get("y")
+        if not isinstance(name, str) or px is None or py is None:
+            continue
+        try:
+            point = (name, float(px), float(py))
+        except (TypeError, ValueError):
+            continue
+        pois.append(point)
+        if node.get("type") == "city":
+            cities.append(point)
+    _cache[key] = (cities, pois)
+    return _cache[key]  # type: ignore[return-value]
+
+
+def _map_cities(map_type: str) -> list[tuple[str, float, float]]:
+    return _locations(map_type)[0]
+
+
 def _map_cities(map_type: str) -> list[tuple[str, float, float]]:
 
-    """地图世界坐标下的城市（来自官�?locations 文件，与底图吻合）。"""
+    """地图世界坐标下的城市（来自官方 locations 文件，与底图吻合）。"""
 
     key = f"map_cities:{map_type}"
 
@@ -328,22 +327,9 @@ def _map_cities(map_type: str) -> list[tuple[str, float, float]]:
 
 
 
-def _tile_left(map_type: str, g: int, level: int = LEVEL) -> float:
-
-    # 各层级瓦片世界的左上角都�?1000*g + offset - 500（level 只影响瓦片尺寸）
-
-    return 1000.0 * g + TILE[map_type]["offx"] - 500.0
-
-
-
-
-
 def tile_left(map_type: str, g: int) -> float:
-
-    return _tile_left(map_type, g, LEVEL)
-
-
-
+    # 各层级瓦片左上角均为 1000*g + offset - 500（level 只影响瓦片尺寸）
+    return 1000.0 * g + TILE[map_type]["offx"] - 500.0
 
 
 def tile_top(map_type: str, g: int) -> float:
@@ -356,7 +342,7 @@ def tile_top(map_type: str, g: int) -> float:
 
 def _tint_roads(tile: Image.Image) -> Image.Image:
 
-    """把瓦片里�?白色路网"染成黄色，其余（POI 图标等彩色像素）保持原样。"""
+    """把瓦片里的白色路网染成黄色，其余（POI 图标等彩色像素）保持原样。"""
 
     r, g, b, a = tile.convert("RGBA").split()
 
@@ -403,7 +389,7 @@ def _unpremultiply(tile: Image.Image) -> Image.Image:
 
 def _fetch_tile(map_type: str, gx: int, gy: int) -> Image.Image | None:
 
-    """取一�?level3 路网瓦片（磁盘缓存，没有则联网下载）。失败返�?None。"""
+    """取一块 level3 路网瓦片（磁盘缓存，没有则联网下载）。失败返回 None。"""
 
     folder = DATA_DIR / "map_tiles" / map_type / f"z{LEVEL}"
 
@@ -467,129 +453,9 @@ def _fetch_tile(map_type: str, gx: int, gy: int) -> Image.Image | None:
 
 
 
-def _fetch_border_tile(map_type: str, gx: int, gy: int) -> Image.Image | None:
-
-    """取一�?level2 边界瓦片（白色国界线，磁盘缓存）。失败返�?None。"""
-
-    folder = DATA_DIR / "map_tiles" / map_type / f"z{BORDER_LEVEL}"
-
-    path = folder / f"{gx}_{gy}.png"
-
-    data = None
-
-    if path.exists():
-
-        try:
-
-            data = path.read_bytes()
-
-        except OSError:
-
-            data = None
-
-    if data is None:
-
-        try:
-
-            resp = httpx.get(
-
-                f"{TILE[map_type]['url']}/{gx}_{gy}_{BORDER_LEVEL}.png",
-
-                timeout=20,
-
-                headers={"User-Agent": "Mozilla/5.0"},
-
-            )
-
-        except Exception:
-
-            return None
-
-        if resp.status_code != 200 or len(resp.content) < 100:
-
-            return None
-
-        data = resp.content
-
-        try:
-
-            folder.mkdir(parents=True, exist_ok=True)
-
-            path.write_bytes(data)
-
-        except OSError:
-
-            pass
-
-    try:
-
-        return Image.open(io.BytesIO(data)).convert("RGBA")
-
-    except Exception:
-
-        return None
-
-
-
-
-
-def _road_dir(map_type: str, x: float, y: float) -> float | None:
-    """估算玩家脚下道路的走向（地图坐标系，度，0=正北，返回 [0,180) 或双向 0..180）。
-
-    只取玩家周围 ~12px 的黄色路面像素做 PCA，避开路口/弯道；失败返回 None。
-    """
-    import numpy as _np
-
-    size = 320
-    span = 600.0
-    left = x - span / 2
-    top = y - span / 2
-    k = size / span
-    gx0, gy0 = TILE[map_type]["gx0"], TILE[map_type]["gy0"]
-    ox = _tile_left(map_type, gx0)
-    oy = _tile_left(map_type, gy0)
-    import math as _m
-
-    k0 = int(_m.floor((left - ox) / UNIT))
-    k1 = int(_m.ceil((left + span - ox) / UNIT))
-    j0 = int(_m.floor((top - oy) / UNIT))
-    j1 = int(_m.ceil((top + span - oy) / UNIT))
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 255))
-    for a in range(k0, k1 + 1):
-        for b in range(j0, j1 + 1):
-            gx, gy = gx0 + 9 * a, gy0 + 9 * b
-            tile = _fetch_tile(map_type, gx, gy)
-            if tile is None:
-                continue
-            sx = int(round((_tile_left(map_type, gx) - left) * k))
-            sy = int(round((_tile_left(map_type, gy) - top) * k))
-            tw = max(1, int(round(UNIT * k)))
-            tile = tile.resize((tw, tw), Image.LANCZOS)
-            img.paste(tile, (sx, sy), tile)
-    arr = _np.asarray(img.convert("RGB"), dtype=_np.float32)
-    cy, cx = size // 2, size // 2
-    ys, xs = _np.mgrid[0:size, 0:size]
-    dist = _np.hypot(xs - cx, ys - cy)
-    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
-    for radius in (9.0, 14.0):
-        mask = (r > 170) & (g > 120) & (b < 140) & (dist <= radius)
-        pts = _np.column_stack([xs[mask] - cx, ys[mask] - cy]).astype(_np.float64)
-        if len(pts) >= 12:
-            break
-    else:
-        return None
-    pts = pts - pts.mean(axis=0)
-    cov = pts.T @ pts
-    if cov[0, 0] + cov[1, 1] <= 1e-6:
-        return None
-    vals, vecs = _np.linalg.eigh(cov)
-    vx, vy = vecs[:, int(_np.argmax(vals))]
-    return _m.degrees(_m.atan2(vx, -vy)) % 180.0
-
-
 def _player_icon() -> Image.Image:
 
-    """TMP 官网地图同款车辆标记：深色车�?+ 蓝色车头箭头，车头朝上（北）。"""
+    """TMP 官网地图同款车辆标记：深色车身 + 蓝色车头箭头，车头朝上（北）。"""
 
     key = "icon:player"
 
@@ -616,6 +482,11 @@ def _player_icon() -> Image.Image:
 
 
 
+
+
+def _map_pois(map_type: str) -> list[tuple[str, float, float]]:
+    """官方 locations 里的 POI（道路编号/货场/特殊地点），返回 (图标名, 地图x, 地图y)。"""
+    return _locations(map_type)[1]
 
 
 def _map_pois(map_type: str) -> list[tuple[str, float, float]]:
@@ -868,12 +739,8 @@ def _road_angle_from_img(rgb, px: float, py: float, radius: float = 13.0) -> flo
     return _m.degrees(_m.atan2(vx, -vy)) % 180.0
 
 
-def _draw_player_pin(img: Image.Image, draw: ImageDraw.ImageDraw,
-
-                     px: float, py: float, heading: float | None) -> None:
-
-    """�?(px, py) 画玩家车辆标记：中心对准坐标，按朝向旋转（车�?行驶方向）。"""
-
+def _draw_player_pin(img: Image.Image, px: float, py: float, heading: float | None) -> None:
+    """在 (px, py) 画玩家车辆标记：中心对准坐标，按朝向旋转（车头朝行驶方向）。"""
     icon = _player_icon()
 
     hd = float(heading or 0.0)
@@ -915,7 +782,7 @@ def render_location_zoom(
 
 ) -> dict:
 
-    """玩家位置特写：以玩家为中心裁丢�块官方地图（黑底黄路白边界），标出玩家。"""
+    """玩家位置特写：以玩家为中心裁出一块官方地图（黑底黄路白边界），标出玩家。"""
 
     meta = load_meta(map_type)
 
@@ -983,9 +850,7 @@ def render_location_zoom(
 
 
 
-    # 国家级边界线（白色，盖在黄色路网之上�?
-    # 说明：官�?level2 瓦片其实也是白色路网（更细一级），不能叠加，否则路网变白�?
-    # 这里只画地图外框白线（视觉边界）�?
+    # 外框白线（官方 level2 瓦片其实也是白色路网，不能叠加，否则路网变白）
     draw0 = ImageDraw.Draw(img)
 
     draw0.rectangle([1, 1, size - 2, size - 2], outline=(235, 240, 250, 220), width=3)
@@ -1114,11 +979,11 @@ def render_location_zoom(
             diff = (float(draw_hd) - road) % 360.0
             draw_hd = road if (diff <= 90.0 or diff >= 270.0) else road + 180.0
         draw_hd = float(draw_hd) % 360.0
-    _draw_player_pin(img, draw, px_, py_, draw_hd)
+    _draw_player_pin(img, px_, py_, draw_hd)
 
 
 
-    # 顶部标题�?+ 底部说明
+    # 顶部标题栏 + 底部说明
 
     draw.rectangle([0, 0, size, 70], fill=(6, 9, 16, 218))
 
@@ -1286,7 +1151,7 @@ def render_player_heatmap(
 
 
 
-    # 热点：玩家附近城市计�?
+    # 热点：玩家附近城市计数
     hot: list[tuple[str, int]] = []
 
     hot_xy: dict[str, tuple[float, float]] = {}
@@ -1333,7 +1198,7 @@ def render_player_heatmap(
 
 
 
-    # 光晕�?
+    # 光晕层
     glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
     gd = ImageDraw.Draw(glow)

@@ -31,7 +31,7 @@ def main() -> int:
             "vtcHistory": [{"vtcName": "Viva Trucking", "joinTime": "2021-01-01"}],
         },
     )
-    for kw in ("总里程", "今日里程", "最后在线", "加入时间", "VTC历史"):
+    for kw in ("总里程", "今日里程", "最后在线", "加入时间", "VTC 历史 1"):
         assert kw in full, (kw, full)
     print("格式检查通过")
     return 0

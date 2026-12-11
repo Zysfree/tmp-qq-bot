@@ -71,7 +71,7 @@ def _order(servers: list[dict]) -> list[dict]:
     return sorted(servers, key=rank)
 
 
-def _fmt_time(tag: str) -> str:
+def fmt_time_short(tag: str) -> str:
     try:
         return datetime.datetime.strptime(tag, "%Y-%m-%d %H:%M").strftime("%m-%d %H:%M")
     except ValueError:
@@ -106,7 +106,7 @@ def _draw_sparkline(img: Image.Image, draw: ImageDraw.ImageDraw, box, history: l
     img.alpha_composite(overlay)
     draw.line([(x0, y1), (x1, y1)], fill=(58, 50, 60, 255), width=1)
     # 起止时间
-    first, last = _fmt_time(history[0].get("time", "")), _fmt_time(history[-1].get("time", ""))
+    first, last = fmt_time_short(history[0].get("time", "")), fmt_time_short(history[-1].get("time", ""))
     draw.text((x0, y1 + 4), first, font=_font(12), fill=TEXT_FAINT)
     lw = draw.textbbox((0, 0), last, font=_font(12))[2]
     draw.text((x1 - lw, y1 + 4), last, font=_font(12), fill=TEXT_FAINT)

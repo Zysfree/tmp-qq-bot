@@ -48,13 +48,6 @@ SERVER_NAMES = {
     "51": ("ProMods Arcade", "EU ProMods Arcade"),
 }
 
-# Trucky 路况接口：服务器别名 -> (全名, 简称)，仅 ETS2
-TRAFFIC_SERVERS = (
-    ("sim1", "Simulation 1", "EU SIM 1"),
-    ("sim2", "Simulation 2", "EU SIM 2"),
-    ("eupromods1", "ProMods", "ProMods"),
-    ("arc1", "Arcade", "Arcade"),
-)
 TRUCKY_BASES = ("https://api.truckyapp.com", "https://api.114512.xyz/trucky")
 
 MAP_CACHE_SECONDS = 8.0
@@ -160,21 +153,6 @@ class OnlineTracker:
                 continue
         return players
 
-    async def traffic_top(self, server: str) -> list[dict]:
-        """Trucky 路况热点（每服务器前 10 个热点区域）；失败抛 TMPError。"""
-        path = f"/v2/traffic/top?game=ets2&server={server}"
-        last_error: Exception | None = None
-        for base in TRUCKY_BASES:
-            try:
-                payload = await self._get_json(base + path)
-            except TMPError as exc:
-                last_error = exc
-                continue
-            items = payload.get("response")
-            if isinstance(items, list):
-                return items
-            last_error = TMPError("路况接口返回格式异常")
-        raise TMPError(f"路况数据不可用：{last_error}")
 
     async def locate(self, tmp_id) -> dict[str, Any]:
         """查询玩家在线状态与位置。
@@ -418,30 +396,4 @@ def _heading_deg(value) -> float | None:
     return v % 360.0
 
 
-def fmt_online_section(loc: dict | None, source: str = "") -> str:
-    """在线状态段落（不含标题），loc=None 表示查询失败。"""
-    if loc is None:
-        return "状态：暂时无法查询"
-    if not loc.get("online"):
-        return "状态：离线（当前不在服务器上）"
-    lines = ["状态：在线"]
-    short = loc.get("short") or ""
-    server = loc.get("server") or "未知服务器"
-    lines.append(f"服务器：{server}" + (f"（{short}）" if short and short != server else ""))
-    city = loc.get("city") or {}
-    if city.get("name"):
-        country = city.get("country") or ""
-        lines.append(f"位置：{city['name']}" + (f"，{country}" if country else ""))
-    x, y = loc.get("x"), loc.get("y")
-    if x is not None and y is not None:
-        lines.append(f"坐标：X {x:.0f}，Y {y:.0f}")
-    if loc.get("updated"):
-        lines.append(f"数据时间：{loc['updated']}")
-    if loc.get("source") == "Trucky":
-        lines.append("（数据来源：TruckyApp）")
-    return "\n".join(lines)
 
-
-def fmt_location(loc: dict | None, tmp_id) -> str:
-    """独立的「定位」输出（带标题与 TMP ID）。"""
-    return f"【在线定位】\nTMP ID：{tmp_id}\n" + fmt_online_section(loc)

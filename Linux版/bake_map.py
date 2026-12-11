@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
-"""烘焙地图底图：官�?TMP 瓦片(level3 路网) + 城市标签，输�?JPEG 底图�?
+"""烘焙地图底图：官方 TMP 瓦片（level3 路网）+ 城市标签，输出 JPEG 底图。
 用法：python bake_map.py [ets|promods|all]
-输出：data/map_bg_ets.jpg / data/map_bg_promods.jpg（宽 2400，黑�?+ 黄色路网 + 城名�?同时输出 data/map_meta_<type>.json（crop 范围，供运行时把游戏坐标映射到像素）�?"""
+输出：data/map_bg_ets.jpg / data/map_bg_promods.jpg（宽 2400，黑底 + 黄色路网 + 城名），
+同时输出 data/map_meta_<type>.json（裁剪范围，供运行时把游戏坐标映射到像素）。
+"""
 from __future__ import annotations
 
 import io
@@ -9,7 +11,6 @@ import json
 import math
 import sys
 import time
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -28,41 +29,9 @@ LEVEL = 3
 UNIT = 9000
 OUT_W = 2400
 BG = (8, 8, 10)
-ROAD_YELLOW = (255, 198, 56)
 
 
-def _tint_roads(tile: Image.Image) -> Image.Image:
-    """白色路网 �?黄色；POI 图标等彩色像素保持不变。"""
-    r, g, b, a = tile.convert("RGBA").split()
-    bright = ImageChops.multiply(
-        r.point(lambda v: 255 if v > 175 else 0),
-        ImageChops.multiply(g.point(lambda v: 255 if v > 175 else 0),
-                            b.point(lambda v: 255 if v > 175 else 0)),
-    )
-    mask = ImageChops.multiply(bright, a)
-    out = tile.convert("RGBA").copy()
-    out.paste(ROAD_YELLOW + (255,), (0, 0), mask)
-    return out
-
-
-def _unpremultiply(tile: Image.Image) -> Image.Image:
-
-    """缩放后 RGB 与透明黑混合会变暗：按 alpha 还原亮度，让细路网保持饱和黄色。"""
-
-    tile = tile.convert("RGBA")
-
-    r, g, b, a = tile.split()
-
-    factor = a.point(lambda v: 0 if v == 0 else min(255, (255 * 255) // v))
-
-    r = ImageChops.multiply(r, factor)
-
-    g = ImageChops.multiply(g, factor)
-
-    b = ImageChops.multiply(b, factor)
-
-    return Image.merge("RGBA", (r, g, b, a))
-
+from heatmap import _tint_roads, _unpremultiply  # 与运行时共用同一套染色/还原实现
 
 
 def load_locations(name: str) -> list[dict]:

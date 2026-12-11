@@ -29,7 +29,7 @@ try:  # websockets >= 13 的新 asyncio 实现
 except ImportError:  # pragma: no cover - 兼容旧版本
     from websockets import connect as ws_connect
 
-from online_api import OnlineTracker, fmt_online_section
+from online_api import OnlineTracker
 from tmp_api import NotFound, TMPClient, TMPError
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -240,109 +240,14 @@ def _fmt_time(value) -> str | None:
     return s[:19]
 
 
-def fmt_player(player: dict, extra: dict | None = None) -> str:
-    """玩家详情；extra 为 EVM 详情（里程、最后在线、VTC 加入时间/历史等），
-    None 或空字段自动跳过（未公开的信息不显示）。"""
-    extra = extra or {}
+def fmt_player(player: dict, extra: dict | None = None, loc: dict | None = None) -> str:
+    """玩家文字版详情（卡片渲染失败时的兜底）；字段与卡片保持一致。"""
     lines = ["【玩家信息】"]
-    lines.append(f"昵称：{player.get('name') or extra.get('name') or '未知'}")
+    lines.append(f"昵称：{player.get('name') or (extra or {}).get('name') or '未知'}")
     lines.append(f"TMP ID：{player.get('id')}")
-    steam = player.get("steamID64") or extra.get("steamId")
-    if steam:
-        lines.append(f"SteamID64：{steam}")
-    join_date = str(player.get("joinDate") or "")[:10]
-    if join_date:
-        lines.append(f"注册日期：{join_date}")
-    group = player.get("groupName") or extra.get("groupName")
-    if group:
-        lines.append(f"身份：{group}")
-    if extra.get("isSponsor") and not extra.get("sponsorHide"):
-        amount = extra.get("sponsorCumulativeAmount")
-        lines.append("赞助者" + (f"（累计 {amount}）" if amount else ""))
-
-    total = _fmt_km(extra.get("mileage"))
-    if total:
-        lines.append(f"总里程：{total}")
-    ets = _fmt_km(extra.get("mileageEts2"))
-    ats = _fmt_km(extra.get("mileageAts"))
-    if ets or ats:
-        parts = [p for p in (f"ETS2 {ets}" if ets else "", f"ATS {ats}" if ats else "") if p]
-        lines.append("里程明细：" + " / ".join(parts))
-    today = _fmt_km(extra.get("todayMileage"))
-    if today:
-        lines.append(f"今日里程：{today}")
-    today_ets = _fmt_km(extra.get("todayMileageEts2"))
-    today_ats = _fmt_km(extra.get("todayMileageAts"))
-    if today_ets or today_ats:
-        parts = [
-            p
-            for p in (f"ETS2 {today_ets}" if today_ets else "", f"ATS {today_ats}" if today_ats else "")
-            if p
-        ]
-        lines.append("今日明细：" + " / ".join(parts))
-    last = _fmt_time(extra.get("lastOnlineTime"))
-    if last:
-        lines.append(f"最后在线：{last}")
-
-    vtc = player.get("vtc") or {}
-    if vtc.get("inVTC"):
-        name = vtc.get("name") or extra.get("vtcName") or ""
-        tag = vtc.get("tag") or ""
-        head = f"VTC：{tag} " if tag else "VTC："
-        details = []
-        vid = vtc.get("id") or extra.get("vtcId")
-        if vid:
-            details.append(f"ID {vid}")
-        member = vtc.get("memberID") or extra.get("vtcMemberId")
-        if member:
-            details.append(f"成员号 {member}")
-        join_t = _fmt_time(extra.get("vtcJoinTime"))
-        if join_t:
-            details.append(f"加入时间 {join_t}")
-        role = extra.get("vtcRole")
-        if role:
-            details.append(f"身份 {role}")
-        lines.append(head + name + (f"（{'，'.join(details)}）" if details else ""))
-    else:
-        lines.append("VTC：未加入车队")
-
-    history = extra.get("vtcHistory") or player.get("vtcHistory") or []
-    shown = 0
-    for item in history:
-        if not isinstance(item, dict):
-            continue
-        name = item.get("vtcName") or item.get("name")
-        if not name:
-            continue
-        joined = _fmt_time(item.get("joinTime") or item.get("vtcJoinTime"))
-        left = _fmt_time(item.get("leaveTime"))
-        tail = ""
-        if joined and left:
-            tail = f"（加入 {joined}，离开 {left}）"
-        elif joined:
-            tail = f"（加入 {joined}）"
-        elif left:
-            tail = f"（离开 {left}）"
-        lines.append(f"VTC历史：{name}{tail}")
-        shown += 1
-        if shown >= 5:
-            break
-
-    if not extra.get("banHide"):
-        if player.get("banned"):
-            until = _fmt_time(player.get("bannedUntil"))
-            lines.append("封禁：当前封禁中" + (f"（至 {until}）" if until else ""))
-        elif player.get("bansCount"):
-            lines.append(f"封禁：历史 {int(player['bansCount'])} 次，当前正常")
-        elif "banned" in player or "bansCount" in player:
-            lines.append("封禁：无")
-
-    achievements = player.get("achievements") or extra.get("achievements") or []
-    awards = player.get("awards") or []
-    if achievements or awards:
-        lines.append(f"成就 {len(achievements)} 项 · 奖项 {len(awards)} 项")
+    for label, value in player_rows(player, extra, loc):
+        lines.append(f"{label}：{value}")
     return "\n".join(lines)
-
 
 def player_rows(player: dict, extra: dict | None = None, loc: dict | None = None) -> list[tuple[str, str]]:
     """玩家卡片行：(标签, 值)，未公开的字段自动跳过。"""
@@ -436,20 +341,6 @@ def player_rows(player: dict, extra: dict | None = None, loc: dict | None = None
         rows.append(("成就 / 奖项", f"{len(achievements)} 项 / {len(awards)} 项"))
     return rows
 
-
-def fmt_heat(stats: dict) -> str:
-    lines = [f"【路况热点】{stats['generated']} · {stats['servers']} 个服务器"]
-    for label, players, hot in stats["groups"]:
-        if not players:
-            lines.append(f"{label}：暂时无法获取在线数据")
-            continue
-        parts = [f"{name} {cnt}" for name, cnt in hot[:3]]
-        line = f"{label}：{players} 人在线"
-        if parts:
-            line += " · " + " · ".join(parts)
-        lines.append(line)
-    lines.append("图：红点 = 玩家，红色光晕 = 密度，底图 TruckersMP 官方地图")
-    return "\n".join(lines)
 
 
 def fmt_servers(servers: list, game: str, max_servers: int) -> str:
@@ -813,22 +704,27 @@ class Bot:
             await self.send(ev, f"查询失败：{exc}")
             return None
         tmp_id = str(player.get("id"))
-        extra = await self._get_player_extra(tmp_id)
         try:
             loc = await self.tracker.locate(tmp_id)
         except TMPError as exc:
             log.warning("在线状态查询失败：%s", exc)
             loc = None
-        return player, extra, loc
+        return player, loc
 
     async def _cmd_online(self, ev: dict, args: list[str]) -> None:
         resolved = await self._resolve_player(ev, args)
         if resolved is None:
             return
-        player, _extra, loc = resolved
+        player, loc = resolved
         tmp_id = str(player.get("id"))
-        if not (loc and loc.get("online") and loc.get("x") is not None):
+        if loc is None:
+            await self.send(ev, "在线状态查询失败，请稍后再试。")
+            return
+        if not loc.get("online"):
             await self.send(ev, "该玩家当前不在线，无法生成定位图；可发送「查询」查看资料卡。")
+            return
+        if loc.get("x") is None:
+            await self.send(ev, "玩家在线但位置未知（数据暂未同步），请稍后再试。")
             return
         try:
             from heatmap import render_location_zoom
@@ -863,8 +759,9 @@ class Bot:
         resolved = await self._resolve_player(ev, args)
         if resolved is None:
             return
-        player, extra, loc = resolved
+        player, loc = resolved
         tmp_id = str(player.get("id"))
+        extra = await self._get_player_extra(tmp_id)
         rows = player_rows(player, extra, loc)
         url = str(player.get("smallAvatar") or player.get("avatar") or "")
         avatar = None
@@ -889,9 +786,7 @@ class Bot:
             )
         except Exception:
             log.exception("生成玩家信息卡片失败")
-            await self.send(
-                ev, fmt_player(player, extra) + "\n\n【在线状态】\n" + fmt_online_section(loc)
-            )
+            await self.send(ev, fmt_player(player, extra, loc))
             return
         await self.send(ev, "", images=[info["path"]], force_image=True)
 

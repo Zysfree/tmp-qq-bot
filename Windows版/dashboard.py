@@ -7,6 +7,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from heatmap import _font  # 统一字体加载（含粗体候选）
+
 W = 900
 MARGIN = 16
 GAP = 14
@@ -28,30 +30,6 @@ BADGE_TEXT = (238, 232, 242, 255)
 
 _PREFERRED = ("Simulation 1", "Simulation 2", "[US] Simulation",
               "[Asia] Simulation", "Arcade", "ProMods", "ProMods Arcade")
-
-FONT_CANDIDATES = (
-    r"C:\Windows\Fonts\msyhbd.ttc",
-    r"C:\Windows\Fonts\msyh.ttc",
-    r"C:\Windows\Fonts\simhei.ttf",
-)
-
-_cache: dict[str, ImageFont.FreeTypeFont | ImageFont.ImageFont] = {}
-
-
-def _font(size: int, bold: bool = False):
-    key = (size, bold)
-    if key not in _cache:
-        candidates = FONT_CANDIDATES if bold else FONT_CANDIDATES[1:]
-        for path in candidates:
-            try:
-                _cache[key] = ImageFont.truetype(path, size)
-                break
-            except OSError:
-                continue
-        else:
-            _cache[key] = ImageFont.load_default()
-    return _cache[key]
-
 
 def _order(servers: list[dict]) -> list[dict]:
     def rank(item: dict) -> tuple[int, int]:
