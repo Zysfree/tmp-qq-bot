@@ -24,6 +24,21 @@
 
 命令只在 `group_whitelist` 白名单群里、以裸命令触发，无需 @ 或前缀。
 
+## 仓库结构
+
+```
+tmp-qq-bot/
+├── README.md
+├── LICENSE
+├── .gitignore / .gitattributes
+├── .github/workflows/ci.yml   # Linux 版跑离线测试；Windows 版跑编译检查 + 离线测试
+├── Windows版/                 # 可直接运行的 Windows 版（见其中的 README）
+└── Linux版/                   # 可直接运行的 Linux 版（含 deploy/ 与 HANDOVER_LINUX.md）
+```
+
+`config.json`（含真实群号 / token）和运行时图片不入库，首次使用请从 `config.example.json` 复制；
+`data/` 目录只带运行必需的数据文件，地图瓦片、POI 图标等缓存会在运行时自动下载。
+
 ## 快速开始
 
 ### Windows 版
@@ -44,7 +59,8 @@ python bot.py
 ### Linux 版
 
 ```bash
-sudo mv Linux版 /opt/tmp-bot && cd /opt/tmp-bot
+git clone https://github.com/Zysfree/tmp-qq-bot.git
+sudo mv tmp-qq-bot/Linux版 /opt/tmp-bot && cd /opt/tmp-bot
 sudo bash deploy/install.sh          # 依赖 + venv + config.json + systemd + 字体自检
 sudo systemctl status tmp-bot
 ```
