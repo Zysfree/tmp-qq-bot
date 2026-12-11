@@ -8,42 +8,26 @@ from __future__ import annotations
 
 import io
 import json
-import math
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont
+
+from heatmap import _tint_roads, _unpremultiply  # 与运行时共用同一套染色/还原实现
+from map_config import BG, LEVEL, TILE, UNIT, walk
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 CACHE = DATA / "map_tiles"
-
-TILE = {
-    "ets": {"url": "https://map-cdn.krashnz.com/ets2map/ets2/v1.62", "offx": -22},
-    "promods": {"url": "https://map-cdn.krashnz.com/ets2map/promods/v2.80", "offx": -145},
-}
-LEVEL = 3
-UNIT = 9000
 OUT_W = 2400
-BG = (8, 8, 10)
-
-
-from heatmap import _tint_roads, _unpremultiply  # 与运行时共用同一套染色/还原实现
 
 
 def load_locations(name: str) -> list[dict]:
     fname = "locations_ets2.json" if name == "ets" else f"locations_{name}.json"
     return json.loads((DATA / fname).read_text(encoding="utf-8"))
-
-
-def walk(nodes):
-    for n in nodes:
-        yield n
-        if isinstance(n.get("pois"), list):
-            yield from walk(n["pois"])
 
 
 def tile_top_left(map_type: str, g: int) -> float:

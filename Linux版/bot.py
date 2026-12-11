@@ -29,7 +29,7 @@ try:  # websockets >= 13 的新 asyncio 实现
 except ImportError:  # pragma: no cover - 兼容旧版本
     from websockets import connect as ws_connect
 
-from online_api import OnlineTracker, fmt_online_section
+from online_api import OnlineTracker
 from tmp_api import NotFound, TMPClient, TMPError
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -317,64 +317,14 @@ def player_facts(player: dict, extra: dict | None = None) -> dict:
     return facts
 
 
-def fmt_player(player: dict, extra: dict | None = None) -> str:
-    """玩家详情（文本版；图片渲染失败时兜底用）。"""
+def fmt_player(player: dict, extra: dict | None = None, loc: dict | None = None) -> str:
+    """玩家详情（文本版；与 player_rows 复用同一套字段，图片渲染失败时兜底）。"""
     extra = extra or {}
-    facts = player_facts(player, extra)
     lines = ["【玩家信息】"]
     lines.append(f"昵称：{player.get('name') or extra.get('name') or '未知'}")
     lines.append(f"TMP ID：{player.get('id')}")
-    if facts["steam"]:
-        lines.append(f"SteamID64：{facts['steam']}")
-    if facts["join_date"]:
-        lines.append(f"注册日期：{facts['join_date']}")
-    if facts["group"]:
-        lines.append(f"身份：{facts['group']}")
-    if facts["sponsor"] is not None:
-        lines.append("赞助者" + (f"（累计 {facts['sponsor']}）" if facts["sponsor"] else ""))
-    if facts["total"]:
-        lines.append(f"总里程：{facts['total']}")
-    if facts["mileage_parts"]:
-        lines.append("里程明细：" + facts["mileage_parts"])
-    if facts["today"]:
-        lines.append(f"今日里程：{facts['today']}")
-    if facts["today_parts"]:
-        lines.append("今日明细：" + facts["today_parts"])
-    if facts["last"]:
-        lines.append(f"最后在线：{facts['last']}")
-    vtc = facts["vtc"]
-    if vtc:
-        details = []
-        if vtc["id"]:
-            details.append(f"ID {vtc['id']}")
-        if vtc["member"]:
-            details.append(f"成员号 {vtc['member']}")
-        if vtc["join"]:
-            details.append(f"加入时间 {vtc['join']}")
-        if vtc["role"]:
-            details.append(f"身份 {vtc['role']}")
-        head = f"VTC：{vtc['tag']} " if vtc["tag"] else "VTC："
-        lines.append(head + str(vtc["name"]) + (f"（{'，'.join(details)}）" if details else ""))
-    else:
-        lines.append("VTC：未加入车队")
-    for item in facts["history"]:
-        tail = ""
-        if item["joined"] and item["left"]:
-            tail = f"（加入 {item['joined']}，离开 {item['left']}）"
-        elif item["joined"]:
-            tail = f"（加入 {item['joined']}）"
-        elif item["left"]:
-            tail = f"（离开 {item['left']}）"
-        lines.append(f"VTC历史：{item['name']}{tail}")
-    ban = facts["ban"]
-    if ban and ban[0] == "banned":
-        lines.append("封禁：当前封禁中" + (f"（至 {ban[1]}）" if ban[1] else ""))
-    elif ban and ban[0] == "history":
-        lines.append(f"封禁：历史 {ban[1]} 次，当前正常")
-    elif ban:
-        lines.append("封禁：无")
-    if facts["achievements"] or facts["awards"]:
-        lines.append(f"成就 {facts['achievements']} 项 · 奖项 {facts['awards']} 项")
+    for label, value in player_rows(player, extra, loc):
+        lines.append(f"{label}：{value}")
     return "\n".join(lines)
 
 
@@ -654,13 +604,36 @@ class Bot:
         async with _SEND_LOCK:
             await _pace_send()
             if ev.get("message_type") == "group":
-                await self.ob.call(
-                    "send_group_msg", group_id=ev.get("group_id"), message=segs
+                await self._send_with_retry(
+                    "send_group_msg",
+                    {"group_id": ev.get("group_id"), "message": segs},
                 )
             else:
-                await self.ob.call(
-                    "send_private_msg", user_id=ev.get("user_id"), message=segs
+                await self._send_with_retry(
+                    "send_private_msg",
+                    {"user_id": ev.get("user_id"), "message": segs},
                 )
+
+    async def _send_with_retry(self, action: str, params: dict) -> None:
+        """发送消息；协议端 SQLITE_BUSY（数据库锁）时退避重试。
+
+        retcode==0 视为成功；失败抛出 RuntimeError（由外层记录日志），外层不再补发「出错」提示。
+        """
+        assert self.ob is not None
+        delay = 0.4
+        for attempt in range(4):
+            resp = await self.ob.call(action, **params)
+            if resp.get("retcode", 0) == 0:
+                return
+            msg = str(resp.get("message") or resp.get("wording") or "")
+            if "SQLITE_BUSY" in msg and attempt < 3:
+                log.debug("协议端数据库繁忙（%s），%.1fs 后重试", action, delay)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 3.0)
+                continue
+            raise RuntimeError(
+                f"发送失败（{action}）：retcode={resp.get('retcode')} msg={msg}"
+            )
 
     # -------------------------------------------------------- 事件
 
@@ -720,11 +693,8 @@ class Bot:
         except asyncio.CancelledError:
             raise
         except Exception:
+            # 命令内部已各自记录错误；这里只记日志，不再补发提示，避免「图已发出后又补一条错误」
             log.exception("处理消息失败：%s", ev.get("message_id"))
-            try:
-                await self.send(ev, "查询出错了，请稍后再试。")
-            except Exception:
-                pass
 
     def _group_allowed(self, group_id: str) -> bool:
         """群聊白名单：空列表表示所有群都不回复。"""
@@ -889,9 +859,7 @@ class Bot:
             )
         except Exception:
             log.exception("生成玩家信息卡片失败")
-            await self.send(
-                ev, fmt_player(player, extra) + "\n\n【在线状态】\n" + fmt_online_section(loc)
-            )
+            await self.send(ev, fmt_player(player, extra, loc))
             return
         await self.send(ev, "", images=[info["path"]], force_image=True)
 

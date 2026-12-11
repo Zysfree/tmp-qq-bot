@@ -12,7 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont
+
+from heatmap import _tint_roads, _unpremultiply  # 与运行时共用同一套染色/还原实现
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -26,43 +28,6 @@ LEVEL = 3
 UNIT = 9000
 OUT_W = 2400
 BG = (8, 8, 10)
-ROAD_YELLOW = (255, 198, 56)
-
-
-def _tint_roads(tile: Image.Image) -> Image.Image:
-    """白色路网 → 黄色；POI 图标等彩色像素保持不变。"""
-    r, g, b, a = tile.convert("RGBA").split()
-    bright = ImageChops.multiply(
-        r.point(lambda v: 255 if v > 175 else 0),
-        ImageChops.multiply(g.point(lambda v: 255 if v > 175 else 0),
-                            b.point(lambda v: 255 if v > 175 else 0)),
-    )
-    mask = ImageChops.multiply(bright, a)
-    out = tile.convert("RGBA").copy()
-    out.paste(ROAD_YELLOW + (255,), (0, 0), mask)
-    return out
-
-
-def _unpremultiply(tile: Image.Image) -> Image.Image:
-
-    """缩放后 RGB 与透明黑混合会变暗：按 alpha 还原亮度，让细路网保持饱和黄色。"""
-
-    tile = tile.convert("RGBA")
-
-    r, g, b, a = tile.split()
-
-    factor = a.point(lambda v: 0 if v == 0 else min(255, (255 * 255) // v))
-
-    r = ImageChops.multiply(r, factor)
-
-    g = ImageChops.multiply(g, factor)
-
-    b = ImageChops.multiply(b, factor)
-
-    return Image.merge("RGBA", (r, g, b, a))
-
-
-
 def load_locations(name: str) -> list[dict]:
     fname = "locations_ets2.json" if name == "ets" else f"locations_{name}.json"
     return json.loads((DATA / fname).read_text(encoding="utf-8"))

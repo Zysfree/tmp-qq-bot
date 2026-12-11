@@ -23,20 +23,19 @@
 ## 目录结构
 
 ```
-Linux版/
+机器人制作/
 ├── bot.py              # 主程序：WS 收发、命令解析、回复
 ├── tmp_api.py          # TruckersMP 官方 API 客户端
 ├── online_api.py       # 在线状态、地图定位、玩家坐标、城市反查、备用数据源
 ├── heatmap.py          # 地图图片渲染：路况玩家热度图 + 定位位置特写图（Pillow）
 ├── dashboard.py        # 服务器状态 + 在线人数趋势图渲染（Pillow）
 ├── bake_map.py         # 生成路况底图（从官方地图瓦片烘焙，联网时手动跑一次即可）
-├── config.example.json # 配置模板（复制成 config.json 再填群号 / token；config.json 不入库）
+├── config.example.json # 配置模板（复制成 config.json 再填群号 / token）
+├── config.json         # 本地配置：含真实群号 / token，**已被 .gitignore 忽略**
 ├── requirements.txt
 ├── README.md
 ├── HANDOVER_LINUX.md   # 交接文档：Linux 部署（字体 / systemd / 协议端）
-├── deploy/
-│   ├── install.sh      # 一键安装：依赖 + venv + config.json + systemd + 字体自检
-│   └── tmp-bot.service # systemd 单元
+├── HANDOVER_GITHUB.md  # 交接文档：整理并上传到 GitHub
 ├── tests/
 │   ├── smoke_test.py       # 本地冒烟测试（假协议端）
 │   ├── check_format.py     # 输出格式检查（离线）
@@ -44,18 +43,19 @@ Linux版/
 │   ├── check_server_image.py # 「服务器」「菜单」离线测试（只发图）
 │   ├── check_heat.py       # 热度图渲染测试（真实拉玩家数据出图）
 │   └── check_traffic_bot.py # 「路况s*」命令离线测试（假协议端 + 假玩家）
-└── data/                   # 仓库只带 10 个必需文件，其余运行时生成或缓存
-    ├── cities_eu.json / cities_ats.json              # ETS2 / ATS 城市坐标
-    ├── locations_ets2.json / locations_promods.json  # 地图城市 / POI 坐标
-    ├── map_bg_ets.jpg / map_bg_promods.jpg           # 路况底图（bake_map.py 生成）
-    ├── map_meta_*.json / map_calib_*.json            # 底图裁剪范围 / 校准点（bake_map.py 生成）
-    ├── bindings.json       # 运行时生成：QQ 与 TMP ID 的绑定（不入库）
-    ├── map_icons/          # POI 图标缓存（运行时下载，不入库）
-    ├── avatars/            # 玩家头像缓存（不入库）
-    ├── map_tiles/          # 地图瓦片缓存（可删，删了自动重新下载，不入库）
-    ├── heat_*.jpg          # 运行时生成：各服务器热度图（不入库）
+└── data/
+    ├── cities_eu.json  # 进仓库：ETS2 城市坐标（定位反查最近城市 / 地图标点）
+    ├── cities_ats.json # 进仓库：ATS 城市坐标
+    ├── locations_ets2.json / locations_promods.json   # 进仓库：地图城市 / POI 坐标（底图校准、定位）
+    ├── map_bg_ets.jpg / map_bg_promods.jpg            # 进仓库：路况底图（bake_map.py 生成后随仓库分发）
+    ├── map_meta_*.json / map_calib_*.json             # 进仓库：底图裁剪范围与城市对校准
+    ├── bindings.json   # 运行时生成：QQ 与 TMP ID 的绑定（不入库）
+    ├── map_icons/      # 官方 POI 图标缓存（道路编号/货场/特殊地点，运行时下载，不入库）
+    ├── avatars/        # 玩家头像缓存（定位图底部信息栏用，不入库）
+    ├── map_tiles/      # 地图瓦片缓存（可删，删了自动重新下载，不入库）
+    ├── heat_*.jpg      # 运行时生成：各服务器热度图（不入库）
     ├── server_dashboard.jpg # 运行时生成：服务器状态/趋势图（不入库）
-    └── loc_*.jpg           # 运行时生成：定位位置特写图（不入库）
+    └── loc_*.jpg       # 运行时生成：定位位置特写图（不入库）
 ```
 
 > 仓库只带 10 个必需数据文件（`data/` 其余内容都被 `.gitignore` 忽略），`config.json`、`data/bindings.json`、
@@ -75,16 +75,16 @@ Linux版/
 
 首次使用：先把配置模板复制成本地配置，再填你自己的值（`config.json` 含真实群号 / token，不会进仓库）。
 
-```bash
-git clone https://github.com/Zysfree/tmp-qq-bot.git
-cd tmp-qq-bot/Linux版
-cp config.example.json config.json
+```powershell
+git clone https://github.com/<你的用户名>/<仓库名>.git
+cd <仓库名>
+Copy-Item config.example.json config.json     # Linux / macOS 用 cp config.example.json config.json
 # 然后编辑 config.json：填 group_whitelist（你的群号）和 access_token（协议端令牌）
 ```
 
 依赖装好、配置填好后启动：
 
-```bash
+```powershell
 pip install -r requirements.txt
 python bake_map.py      # 可选：底图已随仓库提供，只有想重新烘焙时才跑（联网下载官方地图瓦片，约 1~2 分钟）
 python bot.py --check   # 检查配置、备用数据源、城市坐标与路况底图，并测接口连通性
@@ -245,7 +245,8 @@ python tests/smoke_test.py        # 端到端：假协议端 + 真实 API
 - **路况图 / 位置图生成失败 / 提示安装 Pillow**：执行 `python -m pip install Pillow`；生成的图在 `data/heat_<服务器>.jpg`、`data/loc_<TMP ID>.jpg`、`data/server_dashboard.jpg`。
 - **路况提示「底图缺失」**：先联网跑一次 `python bake_map.py`（或从别的机器拷 `data/map_bg_*.jpg` 和 `map_meta_*.json`）。
 - **路况只有文字没有图**：实时地图接口临时不可用（被限流或维护），稍后再试。
-- **SnowLuma 报 `SQLITE_BUSY: database is locked`**：这是 SnowLuma 自己的 SQLite（消息缓存/事件库）被并发写抢占，不是本机器人写坏数据。处理：①确认只有一个 `bot.py` 在跑（多开会让消息写入翻倍）；②重启一次 SnowLuma；③SnowLuma 数据目录不要放在同步盘/被杀毒软件实时扫描；④本机器人已把发送改为**串行 + 0.35 秒最小间隔**，大幅降低短时间连发图片时的撞锁概率；若仍频繁，可在 SnowLuma 配置里把 SQLite 的 `busy_timeout` 调大（如 5000ms）。
+- **SnowLuma 报 `SQLITE_BUSY: database is locked`**：这是 SnowLuma 自己的 SQLite（消息缓存/事件库）被并发写抢占，不是本机器人写坏数据。处理：①确认只有一个 `bot.py` 在跑（多开会让消息写入翻倍）；②重启一次 SnowLuma；③SnowLuma 数据目录不要放在同步盘/被杀毒软件实时扫描；④本机器人已把发送改为**串行 + 0.35 秒最小间隔 + SQLITE_BUSY 自动退避重试（0.4→0.8→1.6→3 秒，最多 4 次）**，大幅降低短时间连发图片时的撞锁概率；若仍频繁，可在 SnowLuma 配置里把 SQLite 的 `busy_timeout` 调大（如 5000ms）。
+- **改动代码后必须重启**：修改 `bot.py` / `heatmap.py` 等文件后，一定要重启本机器人**和**协议端 SnowLuma（SnowQuiet）；否则 SnowLuma 里缓存的旧代码行号、SQLite 锁状态与新代码对不上，容易出现「日志行号错位」「SQLITE_BUSY 一直不恢复」等假故障。改完先 `python bot.py --check`，再重启服务验证。
 - **头像不显示（显示首字母圆圈）**：有头像的玩家会优先下载原图（失败退小图、再退图片代理 wsrv.nl）；自定义头像失败会在日志里打「头像下载失败」，官方默认灰头像（defaultavatar.png）则按设计用首字母圆标。若经常失败，检查本机到 `static.truckersmp.com` 的网络（该 CDN 在部分网络下不稳定）。
 
 ## 7. 后台常驻（可选，Windows）

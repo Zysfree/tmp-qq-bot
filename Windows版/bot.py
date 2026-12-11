@@ -109,6 +109,11 @@ TRAFFIC_ACTIONS = {
     "traffic_a": ("arc1",),
 }
 
+# 命令词 → 动作名，on_event 里一次 dict 查找（避免每次线性遍历 ALIASES）
+ACTION_OF_WORD = {
+    word: name for name, words in ALIASES.items() for word in words
+}
+
 
 # ---------------------------------------------------------------- 工具函数
 
@@ -550,14 +555,37 @@ class Bot:
             if ev.get("message_type") == "group":
                 if text:
                     segs.append({"type": "text", "data": {"text": text}})
-                await self.ob.call(
-                    "send_group_msg", group_id=ev.get("group_id"), message=segs
+                await self._send_with_retry(
+                    "send_group_msg",
+                    {"group_id": ev.get("group_id"), "message": segs},
                 )
             else:
                 segs.append({"type": "text", "data": {"text": text}})
-                await self.ob.call(
-                    "send_private_msg", user_id=ev.get("user_id"), message=segs
+                await self._send_with_retry(
+                    "send_private_msg",
+                    {"user_id": ev.get("user_id"), "message": segs},
                 )
+
+    async def _send_with_retry(self, action: str, params: dict) -> None:
+        """发送消息；协议端 SQLITE_BUSY（数据库锁）时退避重试。
+
+        失败会抛出异常（由上层记录日志），但外层不再补发「出错」提示，避免刷屏。
+        """
+        assert self.ob is not None
+        delay = 0.4
+        for attempt in range(4):
+            resp = await self.ob.call(action, **params)
+            if resp.get("retcode", 0) == 0:
+                return
+            msg = str(resp.get("message") or resp.get("wording") or "")
+            if "SQLITE_BUSY" in msg and attempt < 3:
+                log.debug("协议端数据库繁忙（%s），%.1fs 后重试", action, delay)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 3.0)
+                continue
+            raise RuntimeError(
+                f"发送失败（{action}）：retcode={resp.get('retcode')} msg={msg}"
+            )
 
     # -------------------------------------------------------- 事件
 
@@ -591,15 +619,13 @@ class Bot:
                 return
 
             cmd, args = parsed
-            action = next(
-                (name for name, words in ALIASES.items() if cmd in words), None
-            )
+            action = ACTION_OF_WORD.get(cmd)
             if action is None:
                 return  # 不在命令列表里的闲聊：静默不回复
 
             user = str(ev.get("user_id"))
             now = time.monotonic()
-            if action and (action in TRAFFIC_ACTIONS or action in ("servers", "online", "query")) and self.cooldown:
+            if (action in TRAFFIC_ACTIONS or action in ("servers", "online", "query")) and self.cooldown:
                 last = self.cooldowns.get(user)
                 if last is not None and now - last < self.cooldown:
                     if now - last > 1:
@@ -608,16 +634,19 @@ class Bot:
                         )
                     return
                 self.cooldowns[user] = now
+                if len(self.cooldowns) > 1000:
+                    self.cooldowns = {
+                        uid: at
+                        for uid, at in self.cooldowns.items()
+                        if now - at < self.cooldown * 4
+                    }
 
             await self._dispatch(ev, action, args)
         except asyncio.CancelledError:
             raise
         except Exception:
             log.exception("处理消息失败：%s", ev.get("message_id"))
-            try:
-                await self.send(ev, "查询出错了，请稍后再试。")
-            except Exception:
-                pass
+            # 命令内部已各自回复/记录错误；这里不再补发通用提示，避免「先成功后出错」刷屏
 
     def _group_allowed(self, group_id: str) -> bool:
         """群聊白名单：空列表表示所有群都不回复。"""
@@ -650,9 +679,11 @@ class Bot:
         if self.cache_seconds > 0:
             self.cache[key] = (now + self.cache_seconds, value)
             if len(self.cache) > 512:
-                self.cache = {
-                    k: v for k, v in self.cache.items() if v[0] > now
-                }
+                live = {k: v for k, v in self.cache.items() if v[0] > now}
+                if len(live) > 512:
+                    keep = sorted(live.items(), key=lambda kv: kv[1][0])[-512:]
+                    live = dict(keep)
+                self.cache = live
         return value
 
     async def _get_player(self, key: str) -> dict:
@@ -823,7 +854,7 @@ class Bot:
             servers = await self._cached(("servers", "evm"), self.tracker.server_list)
         except TMPError as exc:
             log.warning("EVM 服务器列表不可用（%s），改用官方 API", exc)
-        if servers is None:
+        if not servers:
             try:
                 servers = await self._cached(
                     ("servers", self.game), self.tmp.get_servers

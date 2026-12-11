@@ -280,24 +280,16 @@ class OnlineTracker:
         """按游戏坐标取最近城市：x=东西向(axisX)，y=南北向(axisY)。"""
         if x is None or y is None:
             return None
-        cities = self._load_cities().get(game) or []
+        cities = self.city_points(game)
         best = None
         best_dist = None
         for c in cities:
-            try:
-                cx = float(c.get("x") or 0)
-                cy = float(c.get("z") or 0)
-            except (TypeError, ValueError):
-                continue
-            dist = (x - cx) ** 2 + (y - cy) ** 2
+            dist = (x - c["x"]) ** 2 + (y - c["z"]) ** 2
             if best_dist is None or dist < best_dist:
                 best, best_dist = c, dist
         if best is None:
             return None
-        return {
-            "name": str(best.get("realName") or ""),
-            "country": str(best.get("country") or "").title(),
-        }
+        return {"name": best["name"], "country": best["country"]}
 
     # ------------------------------------------------------------ 官方接口兜底
 

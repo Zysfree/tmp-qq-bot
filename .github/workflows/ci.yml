@@ -22,7 +22,7 @@ jobs:
       - name: 安装依赖
         run: pip install -r requirements.txt
       - name: 编译检查
-        run: python -m py_compile bot.py heatmap.py dashboard.py online_api.py tmp_api.py bake_map.py
+        run: python -m py_compile bot.py heatmap.py dashboard.py online_api.py tmp_api.py bake_map.py map_config.py
       - name: 离线测试
         env:
           PYTHONIOENCODING: utf-8

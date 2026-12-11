@@ -8,8 +8,10 @@
 | **Windows 版** | [`Windows版/`](Windows版/) | Windows 10/11 + Python 3.10+ | SnowLuma | 字体使用系统自带的微软雅黑；手动启动 `python bot.py` |
 | **Linux 版** | [`Linux版/`](Linux版/) | Debian / Ubuntu + Python 3.10+ | SnowLuma / NapCat / Lagrange | 字体走 Noto / 文泉驿；附 `deploy/install.sh` 一键装成 systemd 服务 |
 
-两版代码相同，差异只有：Linux 版的字体候选里多了 Noto CJK / 文泉驿路径、附带了
-`deploy/`（一键安装 + systemd 单元）和 `HANDOVER_LINUX.md`（服务器部署详解）。
+两版功能相同，差异只有：Linux 版把共享地图常量（瓦片地址、坐标换算、`walk()`）抽到
+`map_config.py`（Windows 版仍内联在 `heatmap.py` / `bake_map.py` 里）、字体候选里多了
+Noto CJK / 文泉驿路径、附带了 `deploy/`（一键安装 + systemd 单元）和
+`HANDOVER_LINUX.md`（服务器部署详解）。
 
 ## 功能
 

@@ -382,27 +382,3 @@ def _heading_deg(value) -> float | None:
     if abs(v) <= 6.284:
         v = v * 57.29577951308232
     return v % 360.0
-
-
-def fmt_online_section(loc: dict | None) -> str:
-    """在线状态段落（不含标题），loc=None 表示查询失败。"""
-    if loc is None:
-        return "状态：暂时无法查询"
-    if not loc.get("online"):
-        return "状态：离线（当前不在服务器上）"
-    lines = ["状态：在线"]
-    short = loc.get("short") or ""
-    server = loc.get("server") or "未知服务器"
-    lines.append(f"服务器：{server}" + (f"（{short}）" if short and short != server else ""))
-    city = loc.get("city") or {}
-    if city.get("name"):
-        country = city.get("country") or ""
-        lines.append(f"位置：{city['name']}" + (f"，{country}" if country else ""))
-    x, y = loc.get("x"), loc.get("y")
-    if x is not None and y is not None:
-        lines.append(f"坐标：X {x:.0f}，Y {y:.0f}")
-    if loc.get("updated"):
-        lines.append(f"数据时间：{loc['updated']}")
-    if loc.get("source") == "Trucky":
-        lines.append("（数据来源：TruckyApp）")
-    return "\n".join(lines)

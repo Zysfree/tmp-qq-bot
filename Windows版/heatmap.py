@@ -144,30 +144,45 @@ def _transform_factory(map_type: str):
         _cache[key] = tf
     return _cache[key]
 
+def _locations(
+    map_type: str,
+) -> tuple[list[tuple[str, float, float]], list[tuple[str, float, float]]]:
+    """一次解析官方 locations：返回 (城市, POI)，元素均为 (名称, 地图x, 地图y)。"""
+    key = f"locations:{map_type}"
+    if key in _cache:
+        return _cache[key]  # type: ignore[return-value]
+    fname = "locations_ets2.json" if map_type == "ets" else f"locations_{map_type}.json"
+    path = DATA_DIR / fname
+    cities: list[tuple[str, float, float]] = []
+    pois: list[tuple[str, float, float]] = []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = []
+    stack = list(data) if isinstance(data, list) else []
+    while stack:
+        node = stack.pop()
+        if not isinstance(node, dict):
+            continue
+        if isinstance(node.get("pois"), list):
+            stack.extend(node["pois"])
+        name = node.get("name")
+        px, py = node.get("x"), node.get("y")
+        if not isinstance(name, str) or px is None or py is None:
+            continue
+        try:
+            point = (name, float(px), float(py))
+        except (TypeError, ValueError):
+            continue
+        pois.append(point)
+        if node.get("type") == "city":
+            cities.append(point)
+    _cache[key] = (cities, pois)
+    return _cache[key]  # type: ignore[return-value]
+
 def _map_cities(map_type: str) -> list[tuple[str, float, float]]:
     """地图世界坐标下的城市（来自官方 locations 文件，与底图吻合）。"""
-    key = f"map_cities:{map_type}"
-    if key not in _cache:
-        fname = "locations_ets2.json" if map_type == "ets" else f"locations_{map_type}.json"
-        path = DATA_DIR / fname
-        points: list[tuple[str, float, float]] = []
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            def walk(nodes):
-                for n in nodes:
-                    yield n
-                    for sub in n.get("pois") or []:
-                        yield from walk([sub])
-            for n in walk(data):
-                if n.get("type") == "city":
-                    try:
-                        points.append((str(n.get("name")), float(n["x"]), float(n["y"])))
-                    except (KeyError, TypeError, ValueError):
-                        continue
-        except (OSError, ValueError):
-            points = []
-        _cache[key] = points
-    return _cache[key]  # type: ignore[return-value]
+    return _locations(map_type)[0]
 
 def _tile_left(map_type: str, g: int, level: int = LEVEL) -> float:
     # 各层级瓦片世界的左上角都是 1000*g + offset - 500（level 只影响瓦片尺寸）
@@ -254,33 +269,7 @@ def _player_icon() -> Image.Image:
 
 def _map_pois(map_type: str) -> list[tuple[str, float, float]]:
     """官方 locations 里的 POI（道路编号/货场/特殊地点），返回 (图标名, 地图x, 地图y)。"""
-    key = f"pois:{map_type}"
-    if key in _cache:
-        return _cache[key]  # type: ignore[return-value]
-    fname = "locations_ets2.json" if map_type == "ets" else f"locations_{map_type}.json"
-    path = DATA_DIR / fname
-    pois: list[tuple[str, float, float]] = []
-    if path.exists():
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            data = []
-        stack = list(data) if isinstance(data, list) else []
-        while stack:
-            node = stack.pop()
-            if not isinstance(node, dict):
-                continue
-            if isinstance(node.get("pois"), list):
-                stack.extend(node["pois"])
-            name = node.get("name")
-            px, py = node.get("x"), node.get("y")
-            if isinstance(name, str) and px is not None and py is not None:
-                try:
-                    pois.append((name, float(px), float(py)))
-                except (TypeError, ValueError):
-                    pass
-    _cache[key] = pois
-    return pois
+    return _locations(map_type)[1]
 
 def _fetch_poi_icon(map_type: str, name: str) -> Image.Image | None:
     """下载并缓存单个 POI 图标（官方 /mapicons/<map>/<name>.png）。"""
