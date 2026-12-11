@@ -62,6 +62,7 @@
 ## 2. 本机运行
 
 ```powershell
+copy config.example.json config.json   # 首次使用：生成本地配置，再按第 1 节填 group_whitelist / access_token
 pip install -r requirements.txt
 python bake_map.py      # 首次：生成路况底图（联网下载官方地图瓦片，约 1~2 分钟）
 python bot.py --check   # 检查配置、备用数据源、城市坐标与路况底图，并测接口连通性

@@ -75,16 +75,16 @@
 
 首次使用：先把配置模板复制成本地配置，再填你自己的值（`config.json` 含真实群号 / token，不会进仓库）。
 
-```powershell
-git clone https://github.com/<你的用户名>/<仓库名>.git
-cd <仓库名>
-Copy-Item config.example.json config.json     # Linux / macOS 用 cp config.example.json config.json
+```bash
+git clone https://github.com/Zysfree/tmp-qq-bot.git
+cd tmp-qq-bot/Linux版
+cp config.example.json config.json
 # 然后编辑 config.json：填 group_whitelist（你的群号）和 access_token（协议端令牌）
 ```
 
 依赖装好、配置填好后启动：
 
-```powershell
+```bash
 pip install -r requirements.txt
 python bake_map.py      # 可选：底图已随仓库提供，只有想重新烘焙时才跑（联网下载官方地图瓦片，约 1~2 分钟）
 python bot.py --check   # 检查配置、备用数据源、城市坐标与路况底图，并测接口连通性

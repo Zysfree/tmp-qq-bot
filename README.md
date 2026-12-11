@@ -29,7 +29,8 @@
 ### Windows 版
 
 ```powershell
-cd Windows版
+git clone https://github.com/Zysfree/tmp-qq-bot.git
+cd tmp-qq-bot\Windows版
 py -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy config.example.json config.json
