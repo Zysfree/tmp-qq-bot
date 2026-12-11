@@ -23,19 +23,21 @@
 ## 目录结构
 
 ```
-机器人制作/
+Linux版/
 ├── bot.py              # 主程序：WS 收发、命令解析、回复
 ├── tmp_api.py          # TruckersMP 官方 API 客户端
 ├── online_api.py       # 在线状态、地图定位、玩家坐标、城市反查、备用数据源
 ├── heatmap.py          # 地图图片渲染：路况玩家热度图 + 定位位置特写图（Pillow）
 ├── dashboard.py        # 服务器状态 + 在线人数趋势图渲染（Pillow）
 ├── bake_map.py         # 生成路况底图（从官方地图瓦片烘焙，联网时手动跑一次即可）
+├── map_config.py       # 共享地图常量（瓦片地址 / 坐标换算 / walk()）
 ├── config.example.json # 配置模板（复制成 config.json 再填群号 / token）
-├── config.json         # 本地配置：含真实群号 / token，**已被 .gitignore 忽略**
 ├── requirements.txt
 ├── README.md
 ├── HANDOVER_LINUX.md   # 交接文档：Linux 部署（字体 / systemd / 协议端）
-├── HANDOVER_GITHUB.md  # 交接文档：整理并上传到 GitHub
+├── deploy/
+│   ├── install.sh          # 一键安装（依赖 + venv + config + systemd + 字体自检）
+│   └── tmp-bot.service     # systemd 单元模板
 ├── tests/
 │   ├── smoke_test.py       # 本地冒烟测试（假协议端）
 │   ├── check_format.py     # 输出格式检查（离线）
@@ -43,23 +45,17 @@
 │   ├── check_server_image.py # 「服务器」「菜单」离线测试（只发图）
 │   ├── check_heat.py       # 热度图渲染测试（真实拉玩家数据出图）
 │   └── check_traffic_bot.py # 「路况s*」命令离线测试（假协议端 + 假玩家）
-└── data/
-    ├── cities_eu.json  # 进仓库：ETS2 城市坐标（定位反查最近城市 / 地图标点）
-    ├── cities_ats.json # 进仓库：ATS 城市坐标
-    ├── locations_ets2.json / locations_promods.json   # 进仓库：地图城市 / POI 坐标（底图校准、定位）
-    ├── map_bg_ets.jpg / map_bg_promods.jpg            # 进仓库：路况底图（bake_map.py 生成后随仓库分发）
-    ├── map_meta_*.json / map_calib_*.json             # 进仓库：底图裁剪范围与城市对校准
-    ├── bindings.json   # 运行时生成：QQ 与 TMP ID 的绑定（不入库）
-    ├── map_icons/      # 官方 POI 图标缓存（道路编号/货场/特殊地点，运行时下载，不入库）
-    ├── avatars/        # 玩家头像缓存（定位图底部信息栏用，不入库）
-    ├── map_tiles/      # 地图瓦片缓存（可删，删了自动重新下载，不入库）
-    ├── heat_*.jpg      # 运行时生成：各服务器热度图（不入库）
-    ├── server_dashboard.jpg # 运行时生成：服务器状态/趋势图（不入库）
-    └── loc_*.jpg       # 运行时生成：定位位置特写图（不入库）
+└── data/               # 仓库只带 10 个必需数据文件，其余运行时自动生成
+    ├── cities_eu.json / cities_ats.json
+    ├── locations_ets2.json / locations_promods.json
+    ├── map_bg_ets.jpg / map_bg_promods.jpg
+    ├── map_calib_ets.json / map_calib_promods.json
+    ├── map_meta_ets.json / map_meta_promods.json
+    └── （运行时生成：bindings.json、map_icons/、avatars/、map_tiles/、
+         heat_*.jpg、loc_*.jpg、server_dashboard.jpg —— 均不入库）
 ```
 
-> 仓库只带 10 个必需数据文件（`data/` 其余内容都被 `.gitignore` 忽略），`config.json`、`data/bindings.json`、
-> 日志与所有运行时图片都不入库。
+> 仓库里没有 `config.json`（含真实群号 / token，不入库），首次使用从 `config.example.json` 复制。
 
 ## 1. SnowLuma 侧要确认的
 
@@ -75,16 +71,16 @@
 
 首次使用：先把配置模板复制成本地配置，再填你自己的值（`config.json` 含真实群号 / token，不会进仓库）。
 
-```powershell
-git clone https://github.com/<你的用户名>/<仓库名>.git
-cd <仓库名>
-Copy-Item config.example.json config.json     # Linux / macOS 用 cp config.example.json config.json
+```bash
+git clone https://github.com/Zysfree/tmp-qq-bot.git
+cd tmp-qq-bot/Linux版
+cp config.example.json config.json
 # 然后编辑 config.json：填 group_whitelist（你的群号）和 access_token（协议端令牌）
 ```
 
 依赖装好、配置填好后启动：
 
-```powershell
+```bash
 pip install -r requirements.txt
 python bake_map.py      # 可选：底图已随仓库提供，只有想重新烘焙时才跑（联网下载官方地图瓦片，约 1~2 分钟）
 python bot.py --check   # 检查配置、备用数据源、城市坐标与路况底图，并测接口连通性
@@ -175,7 +171,7 @@ VTC 历史 1    Viva Trucking（加入 … ~ 离开 …）
 
 底图由 `bake_map.py` 预先生成（联网时跑一次即可，结果缓存在 `data/`；服务器换版本后可重跑更新）：
 
-```powershell
+```bash
 python bake_map.py          # 重新生成 ETS2 + ProMods 底图
 python bake_map.py ets      # 只生成 ETS2
 python bake_map.py promods  # 只生成 ProMods
@@ -214,7 +210,7 @@ python bake_map.py promods  # 只生成 ProMods
 
 ## 5. 测试
 
-```powershell
+```bash
 python tests/check_format.py      # 离线：输出格式 / 未公开字段跳过
 python tests/check_online_image.py # 离线：定位只发位置图、查询只发资料卡、都不 @ 人
 python tests/check_server_image.py # 离线：「服务器」「菜单」只发一张图
