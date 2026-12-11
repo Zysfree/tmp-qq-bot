@@ -42,6 +42,17 @@
 - 一台能登录机器人 QQ 号、能访问外网的机器
 - 首次烘焙底图需要访问 `map-cdn.krashnz.com`（或直接使用仓库自带的底图）
 
+## 协议端下载（SnowLuma 2.4.2）
+
+协议端（负责登录机器人的 QQ）不在本仓库代码里；本仓库的 [Releases](https://github.com/Zysfree/tmp-qq-bot/releases/tag/snowluma-2.4.2) 页备了两个官方安装包，国内可直接下载：
+
+| 平台 | 安装包 | SHA256 |
+|---|---|---|
+| Windows x64（41 MB） | [SnowLuma-v2.4.2-win-x64.zip](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-win-x64.zip) | `0912926c…5bad81a` |
+| Linux x64（50 MB） | [SnowLuma-v2.4.2-linux-x64.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-linux-x64.tar.gz) | `2ed2cbcf…03b1f6a3` |
+
+也可到 [SnowLuma 官方](https://github.com/SnowLuma/SnowLuma) 获取最新版。安装包版权归 SnowLuma 项目，这里仅作镜像分发。
+
 ## 快速开始（Windows 版）
 
 1. **装 Python 3.10+**：官网下载安装，安装时勾选 *Add Python to PATH*。
