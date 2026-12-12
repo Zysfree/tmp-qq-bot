@@ -50,6 +50,7 @@
 |---|---|---|
 | Windows x64（41 MB） | [SnowLuma-v2.4.2-win-x64.zip](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-win-x64.zip) | `0912926c…5bad81a` |
 | Linux x64（50 MB） | [SnowLuma-v2.4.2-linux-x64.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-linux-x64.tar.gz) | `2ed2cbcf…03b1f6a3` |
+| Linux arm64（50 MB） | [SnowLuma-v2.4.2-linux-arm64.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-linux-arm64.tar.gz) | `c4bcff22…2de2200c` |
 
 也可到 [SnowLuma 官方](https://github.com/SnowLuma/SnowLuma) 获取最新版。安装包版权归 SnowLuma 项目，这里仅作镜像分发。
 
