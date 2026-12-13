@@ -254,5 +254,5 @@ Linux（systemd）部署见 [HANDOVER_LINUX.md](HANDOVER_LINUX.md)。
 
 ## 8. 许可
 
-代码以[非商业 · 相同方式共享许可](../LICENSE)发布（禁止商业使用；修改或分发衍生作品必须开源）。地图瓦片、城市坐标、POI 图标等素材版权归 TruckersMP 及原作者，
+代码以[GNU General Public License v3.0](../LICENSE)发布（衍生作品须以 GPL-3.0 开源提供源代码）。地图瓦片、城市坐标、POI 图标等素材版权归 TruckersMP 及原作者，
 仅供学习交流使用；本项目与 TruckersMP 官方无关。

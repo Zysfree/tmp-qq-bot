@@ -169,7 +169,7 @@ sudo bash deploy/install.sh
 ```
 tmp-qq-bot/
 ├── README.md                  # 本文件
-├── LICENSE                    # 非商业 · 相同方式共享许可
+├── LICENSE                    # GPL-3.0
 ├── .gitignore / .gitattributes
 ├── .github/workflows/ci.yml   # CI：两版编译检查 + 离线测试
 ├── Windows版/                 # Windows 版（见 dir 内 README）
@@ -209,5 +209,6 @@ TruckersMP 及各原作者所有，仅供学习交流，**请勿商用**。使�
 
 ## 许可
 
-[非商业 · 相同方式共享许可](LICENSE)：允许个人学习、研究与非营利使用；**禁止商业使用**（商用需另行取得作者书面授权）；
-修改或分发衍生作品**必须以相同协议开源**，并保留署名与协议全文。
+[GNU General Public License v3.0](LICENSE)（GPL-3.0）：可自由使用、修改、分发（含商业使用），
+但**修改或分发衍生作品必须以 GPL-3.0 开源提供完整源代码**，并保留版权与协议声明；软件不附带任何担保。
+版权所有 (c) 2026 Zysfree（子风）。
