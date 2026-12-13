@@ -44,13 +44,20 @@
 
 ## 协议端下载（SnowLuma 2.4.2）
 
-协议端（负责登录机器人的 QQ）不在本仓库代码里；本仓库的 [Releases](https://github.com/Zysfree/tmp-qq-bot/releases/tag/snowluma-2.4.2) 页备了两个官方安装包，国内可直接下载：
+协议端（负责登录机器人的 QQ）不在本仓库代码里；本仓库的 [Releases](https://github.com/Zysfree/tmp-qq-bot/releases/tag/snowluma-2.4.2) 页备份了 SnowLuma 2.4.2 的完整版 / 精简版 / 源码包，国内可直接下载（比源站稳定）：
 
-| 平台 | 安装包 | SHA256 |
-|---|---|---|
-| Windows x64（41 MB） | [SnowLuma-v2.4.2-win-x64.zip](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-win-x64.zip) | `0912926c…5bad81a` |
-| Linux x64（50 MB） | [SnowLuma-v2.4.2-linux-x64.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-linux-x64.tar.gz) | `2ed2cbcf…03b1f6a3` |
-| Linux arm64（50 MB） | [SnowLuma-v2.4.2-linux-arm64.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-linux-arm64.tar.gz) | `c4bcff22…2de2200c` |
+| 文件 | 说明 | 大小 | SHA256 |
+|---|---|---|---|
+| [SnowLuma-v2.4.2-win-x64.zip](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-win-x64.zip) | Windows x64 完整版（自带运行环境，解压即用） | 41 MB | `0912926c…5bad81a` |
+| [SnowLuma-v2.4.2-linux-x64.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-linux-x64.tar.gz) | Linux x64 完整版 | 50 MB | `2ed2cbcf…03b1f6a3` |
+| [SnowLuma-v2.4.2-linux-arm64.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-linux-arm64.tar.gz) | Linux arm64 完整版 | 50 MB | `c4bcff22…2de2200c` |
+| [SnowLuma-v2.4.2-win-x64-lite.zip](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-win-x64-lite.zip) | Windows x64 精简版（**需自备 Node.js**） | 7.2 MB | `14c6f137…f96d0f31` |
+| [SnowLuma-v2.4.2-linux-x64-lite.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-linux-x64-lite.tar.gz) | Linux x64 精简版（需自备 Node.js） | 8.1 MB | `ffb20943…f0a322d3` |
+| [SnowLuma-v2.4.2-linux-arm64-lite.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-v2.4.2-linux-arm64-lite.tar.gz) | Linux arm64 精简版（需自备 Node.js） | 8.1 MB | `f3bc5cdc…ba7b5753` |
+| [SnowLuma-2.4.2.zip](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-2.4.2.zip) | 上游源码包（zip） | 17.9 MB | `36acb045…3256a886` |
+| [SnowLuma-2.4.2.tar.gz](https://github.com/Zysfree/tmp-qq-bot/releases/download/snowluma-2.4.2/SnowLuma-2.4.2.tar.gz) | 上游源码包（tar.gz） | 17.2 MB | `0fe24921…361c1b82` |
+
+完整版与精简版的区别：完整版内置运行环境，解压后直接运行；精简版只含程序与原生模块，运行前需先装好 Node.js（版本要求见包内 `check-node-version.cjs`），适合已有 Node 环境或磁盘紧张的机器。源码包供审查或自行编译。
 
 也可到 [SnowLuma 官方](https://github.com/SnowLuma/SnowLuma) 获取最新版。安装包版权归 SnowLuma 项目，这里仅作镜像分发。
 
