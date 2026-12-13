@@ -1,21 +1,60 @@
-MIT License
+非商业 · 相同方式共享许可协议（NonCommercial-ShareAlike License）1.0
+Copyright (c) 2026 Zysfree（子风）
 
-Copyright (c) 2026 the tmp-qq-bot contributors
+本协议适用于本仓库（tmp-qq-bot）中的全部源代码、文档、图片与数据文件（以下统称"本软件"）。
+任何使用、复制、修改或分发本软件的行为，均视为已阅读并接受本协议全部条款。
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+----------------
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+一、授权
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+在遵守本协议全部条款的前提下，版权人在此授予任何个人或组织一项非独占、免许可费的权利，允许：
+
+1. 下载、安装、运行本软件；
+2. 阅读、研究、复制与修改本软件；
+3. 在非商业目的下发布、分发本软件及其衍生作品。
+
+二、禁止商业使用
+
+未经版权人事先书面授权，不得将本软件及其任何部分（包括修改版本、衍生作品）用于任何商业用途，
+包括但不限于：
+
+1. 销售、出租、许可、转让本软件，或就本软件的功能收取费用；
+2. 通过广告、赞助、会员费、打赏分成、流量变现等方式直接或间接获利；
+3. 在商业主体（企业、工作室、个体工商户等）的生产、经营活动或对外服务中使用，
+   包括 SaaS、代运营、收费接单等情形；
+4. 将本软件或其衍生作品作为商品、赠品或商业服务的一部分向客户交付。
+
+个人学习、研究、教学、公益及非营利项目使用不受本款限制。
+
+三、相同方式共享（必须开源）
+
+修改、分发或以本软件为基础创作衍生作品的，必须同时满足：
+
+1. 以本协议（或条款不更宽松、同样禁止商业使用并要求开源的协议）公开发布完整、可构建的源代码；
+2. 不得对衍生作品采用闭源方式分发，或改用以允许商业使用的协议；
+3. 在衍生作品的显著位置保留本版权声明与本许可声明，并说明所作修改；
+4. 不得附加额外条款限制他人依本协议享有的权利。
+
+四、署名
+
+复制、分发、公开展示本软件或其衍生作品时，应保留原作者署名（Zysfree / 子风）及本协议全文。
+
+五、无担保与责任限制
+
+本软件按"现状"（AS IS）提供，版权人不提供任何明示或默示的担保，包括但不限于适销性、
+特定用途适用性与不侵权的担保。在任何情况下，版权人均不对因使用或无法使用本软件而产生的
+任何直接、间接、附带、特殊、惩罚性或后果性损害承担赔偿责任，即使版权人已被告知该等
+损害的可能性。
+
+六、第三方内容
+
+本软件包含的地图瓦片、城市坐标、POI 图标等数据来自 TruckersMP 及社区公开来源，
+其版权归各自权利人所有，不在本协议授权范围内；SnowLuma 协议端安装包版权归 SnowLuma 项目所有，
+本仓库仅作分发。本项目与 TruckersMP、SnowLuma 均无隶属关系。
+
+七、商业授权与协议终止
+
+1. 如需将本软件用于商业用途，须事先联系版权人取得书面商业授权。
+2. 任何违反本协议的行为，将导致依本协议取得的全部授权自动终止；违反者应立即停止使用，
+   并删除、销毁本软件的全部副本与衍生作品。

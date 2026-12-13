@@ -169,7 +169,7 @@ sudo bash deploy/install.sh
 ```
 tmp-qq-bot/
 ├── README.md                  # 本文件
-├── LICENSE                    # MIT
+├── LICENSE                    # 非商业 · 相同方式共享许可
 ├── .gitignore / .gitattributes
 ├── .github/workflows/ci.yml   # CI：两版编译检查 + 离线测试
 ├── Windows版/                 # Windows 版（见 dir 内 README）
@@ -209,4 +209,5 @@ TruckersMP 及各原作者所有，仅供学习交流，**请勿商用**。使�
 
 ## 许可
 
-[MIT](LICENSE)
+[非商业 · 相同方式共享许可](LICENSE)：允许个人学习、研究与非营利使用；**禁止商业使用**（商用需另行取得作者书面授权）；
+修改或分发衍生作品**必须以相同协议开源**，并保留署名与协议全文。
