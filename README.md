@@ -170,6 +170,7 @@ sudo bash deploy/install.sh
 - **游戏 / ProMods 版本更新后地图对不上**：联网跑一次 `python bake_map.py`（下载官方瓦片重新烘焙底图，约 1~2 分钟），再重启。
 - **首次运行慢一点是正常的**：底图烘焙要下载几百张瓦片；定位图首次会下载附近 POI 图标并缓存（`data/map_icons/`、`data/map_tiles/`），第二次就快了。
 - `data/` 下 `heat_*.jpg`、`loc_*.jpg`、`server_dashboard.jpg`、`bindings.json` 都是运行时生成，删掉会自动重建。
+- **SnowLuma 长时间运行后需要定期重启**：两版 `deploy/` 都提供可选的「每日定时重启」脚本（Linux 版用 systemd timer，Windows 版用计划任务），先看各版 README 第 8 节，按文档先 dry-run 再安装。
 
 ## 目录结构
 
@@ -196,7 +197,7 @@ config.example.json # 配置模板（复制成 config.json 再填）
 requirements.txt
 tests/              # 离线 / 联网测试
 data/               # 城市坐标、底图、底图裁剪范围（运行时数据自动生成）
-deploy/             # 仅 Linux 版：install.sh + systemd 单元
+deploy/             # Linux 版：install.sh + systemd 单元 + SnowLuma 定时重启脚本；Windows 版：SnowLuma 定时重启计划任务脚本
 map_config.py       # 仅 Linux 版：共享地图常量
 HANDOVER_LINUX.md   # 仅 Linux 版：部署细节
 ```

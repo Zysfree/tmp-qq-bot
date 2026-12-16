@@ -26,6 +26,11 @@
 *.tar.gz
 *.zip
 
+# 定时重启脚本的运行产物（本机路径 / 日志）
+**/deploy/snowluma_path.txt
+**/deploy/snowluma_restart.log
+**/*.log
+
 # 编辑器 / 系统
 .vscode/
 .idea/

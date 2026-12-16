@@ -1,0 +1,16 @@
+# 由 deploy/install_snowluma_timer.sh 安装到 /etc/systemd/system/snowluma-restart.timer。
+# 每天 02:00（主机本地时区）触发 snowluma-restart.service。
+# 安装脚本 --at HH:MM 会把下面 OnCalendar 的时间改掉；时区可用 timedatectl 确认（本项目用 Asia/Shanghai）。
+[Unit]
+Description=Restart SnowLuma every day at 02:00
+
+[Timer]
+# 每天几点：模板 02:00；安装时 --at 可改
+OnCalendar=*-*-* 02:00:00
+# 关机/休眠错过触发时间时，开机后补跑一次
+Persistent=true
+# 触发哪个服务（不要改名字；安装脚本会覆盖 /etc/systemd/system/snowluma-restart.service）
+Unit=snowluma-restart.service
+
+[Install]
+WantedBy=timers.target

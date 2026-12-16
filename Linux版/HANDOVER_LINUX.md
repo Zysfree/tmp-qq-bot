@@ -196,6 +196,8 @@ python bake_map.py all
 
 > 本机器人只要求「OneBot v11 + 正向 WS + 数组消息格式」；协议端不限制具体实现。
 > 端口改过就同步改 `config.json` 的 `ws_url`。
+>
+> SnowLuma 长时间运行后偶尔会出现 receive 路径过期 / 上报失效 / 内存上涨，可以每天凌晨自动重启一次协议端（机器人不用重启，会自动重连 WS）。Linux 版已内置脚本与 systemd timer，见下文 7.5 节与根目录 `README.md` 第 8 节。
 
 ## 7. 用 systemd 常驻
 
@@ -228,6 +230,52 @@ sudo systemctl status tmp-bot
 journalctl -u tmp-bot -f        # 看实时日志
 ```
 
+## 7.5 SnowLuma 每日定时重启（可选）
+
+如果 SnowLuma 需要每天重启一次（例如跑久了 receive 路径过期 / 上报失效），用 `deploy/` 里自带的脚本 + systemd timer 即可。
+**它只重启 SnowLuma，不动 `tmp-bot.service`**；重启期间机器人 WS 会断线几秒，随后自动重连。不安装这个 timer 也不影响机器人运行。
+
+| 文件（`deploy/`） | 作用 |
+|---|---|
+| `snowluma_restart.sh` | 核心脚本：确定 SnowLuma 安装目录 → 列出属于该目录的进程 → SIGTERM/等 8 秒/SIGKILL 确认退出 → 按顺序尝试原命令、launcher.sh、自带 node、SnowLuma 可执行文件、系统 node → 等 8 秒扫到新 PID 才算成功 |
+| `snowluma-restart.service` / `snowluma-restart.timer` | 一次性服务 + 每天 `02:00` 触发的 timer 模板 |
+| `install_snowluma_timer.sh` / `uninstall_snowluma_timer.sh` | 安装（写入 `/etc/systemd/system/`、enable、打印下次触发时间）/ 卸载 |
+| `README.md` 第 8 节 | 完整说明（参数、退出码、托管器模式、cron 备用方案、测试、FAQ）；本功能不再单独放 README |
+| `../tests/test_snowluma_restart.sh` | 离线回归测试（沙箱假进程，不碰真实 SnowLuma） |
+
+**默认：脚本模式**（SnowLuma 是你手动 / `nohup` / launcher 启动的）：
+
+```bash
+cd /opt/tmp-bot
+sudo bash deploy/snowluma_restart.sh --install-dir /opt/SnowLuma --dry-run   # 只写日志+打印：将结束哪些 PID、将用什么命令启动
+sudo bash deploy/snowluma_restart.sh --install-dir /opt/SnowLuma            # 手动真实重启一次，退出码 0 且日志有「重启成功」即正常
+sudo bash deploy/install_snowluma_timer.sh --install-dir /opt/SnowLuma      # 安装每天 02:00 的 timer（--at 04:30 可改时间）
+```
+
+**SnowLuma 本身是 systemd 服务时用托管器模式**（先 `systemctl list-units --all | grep -i snow` 查服务名）：
+此时不要让脚本自己杀进程（systemd 的 `Restart=` 会立刻再拉起一份），而是让 systemd 来 restart：
+
+```bash
+sudo bash deploy/install_snowluma_timer.sh --service-unit snowluma.service --at 02:00
+```
+
+安装后验收：
+
+```bash
+systemctl list-timers --all --no-pager | grep -E 'NEXT|snowluma-restart.timer'   # NEXT 应为次日 02:00（本地时区）
+sudo systemctl start snowluma-restart.service                                     # 立即触发一次（会重启 SnowLuma！）
+systemctl status snowluma-restart.service --no-pager -l
+sudo journalctl -u snowluma-restart.service -n 30 --no-pager
+tail -n 30 /opt/tmp-bot/deploy/snowluma_restart.log
+```
+
+- 时间用**主机本地时区**：`timedatectl` 确认是 `Asia/Shanghai`；不是就先 `sudo timedatectl set-timezone Asia/Shanghai` 再重装/重启 timer。
+- 脚本退出码：`0` 成功（或 dry-run）；`1` 旧进程没退出 / 没等到新进程 / 检测到托管器自动拉起；`2` 目录无效或参数错误；`3` 没有可用启动方式（旧进程已结束但新起不来）。
+- 成功后会在 `deploy/` 生成 `snowluma_path.txt`（记安装目录，下次可不传 `--install-dir`）和 `snowluma_restart.log`；这两个是机器本地运行产物，不要提交或跨机拷贝。
+- 没有 systemd 时可以用 cron：`0 2 * * * /opt/tmp-bot/deploy/snowluma_restart.sh --install-dir /opt/SnowLuma >> /opt/tmp-bot/deploy/snowluma_restart.log 2>&1`（细节见 `README.md` 第 8.5.1 节）。
+- 卸载：`sudo bash deploy/uninstall_snowluma_timer.sh`（只删除 timer/service，不会删 SnowLuma、机器人或日志）。
+- 详细参数、退出码表、常见问题（例如 systemd 托管导致「检测到已有 SnowLuma 进程在运行」）见根目录 `README.md` 第 8 节。
+
 ## 8. 验证清单
 
 ```bash
@@ -238,6 +286,7 @@ python tests/check_format.py
 python tests/check_online_image.py
 python tests/check_server_image.py
 python tests/check_traffic_bot.py
+bash tests/test_snowluma_restart.sh   # SnowLuma 重启脚本离线回归（不需要 python/node，约 30–45 秒）
 ```
 
 群里实际验证：发 `菜单`（出图）、`查询 1`（资料卡）、`服务器`（趋势图）、
@@ -256,6 +305,11 @@ python tests/check_traffic_bot.py
 | 时间显示偏差 8 小时 | 服务器时区不是 Asia/Shanghai：`timedatectl set-timezone Asia/Shanghai` 后重启 |
 | 图片发送失败/过大 | `loc_*.jpg` 约 100 KB、`heat_*.jpg` 约 700 KB，base64 后 1 MB 左右；确认协议端消息上限足够 |
 | 内存偏高 | 2400px 底图渲染时约 100–200 MB；1 GB 内存足够，`free -m` 观察 |
+| SnowLuma 跑久了 receive 路径过期 / 上报失效 | 可选方案：每日 02:00 自动重启 SnowLuma，见 7.5 节；机器人不用重启（WS 自动重连） |
+| `snowluma_restart.sh` 报「未找到 SnowLuma 目录」/ 退出码 2 | `--install-dir` 要指向含 `index.mjs` 的 SnowLuma 安装目录（不是它的上级）；可先看 `ls /opt/SnowLuma` |
+| `snowluma_restart.sh` 报「找不到可用的启动方式」/ 退出码 3 | 旧进程已结束但新进程起不来；看 `deploy/snowluma_restart.log.stdout`（常见：自带 node 无执行权限、目录/依赖不对） |
+| 定时重启后日志出现「检测到已有 SnowLuma 进程在运行…可能由 systemd/pm2 等托管器自动拉起」 | SnowLuma 是被托管器启动的：改用 `install_snowluma_timer.sh --service-unit snowluma.service`，不要用脚本模式 |
+| `systemctl list-timers` 里没有 `snowluma-restart.timer` | 安装脚本是否成功执行？`systemctl status snowluma-restart.timer` 看错误；重跑 7.5 的安装命令 |
 
 ## 10. 迁移检查清单
 
@@ -267,4 +321,6 @@ python tests/check_traffic_bot.py
 - [ ] 时区 Asia/Shanghai
 - [ ] systemd 服务已启用，重启机器后自动恢复
 - [ ] 群里 5 个命令（菜单/查询/服务器/路况s1/定位）各验证一次
+- [ ] （可选，需要每日重启 SnowLuma 时）`sudo bash deploy/snowluma_restart.sh --install-dir /opt/SnowLuma --dry-run` 只列出目标进程；手动真实重启退出码 0
+- [ ] （可选）已安装每日定时重启：`systemctl list-timers --all | grep snowluma-restart.timer` 有 NEXT；`tail deploy/snowluma_restart.log` 有当天「重启成功」；若 SnowLuma 由 systemd 管理则用的是 `--service-unit` 模式
 - [ ] 旧机 `data/bindings.json` 如需保留，单独拷到新机 `data/`

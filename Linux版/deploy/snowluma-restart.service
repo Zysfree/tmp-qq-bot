@@ -1,0 +1,31 @@
+# 由 deploy/install_snowluma_timer.sh 安装到 /etc/systemd/system/snowluma-restart.service。
+# 这是「脚本模式」模板：SnowLuma 不由 systemd 托管，由 snowluma_restart.sh 结束旧进程后拉起新进程。
+# 占位路径（/opt/tmp-bot、/opt/SnowLuma）会在安装时被替换为实际路径：
+#   - APP_DIR 来自安装脚本的 --app-dir（默认自动取脚本所在 Linux版 目录，通常是 /opt/tmp-bot）
+#   - SnowLuma 安装目录来自 --install-dir（默认读 snowluma_path.txt，再默认 /opt/SnowLuma）
+# 不要手动改这个模板里的占位路径拿去做别的用途——请运行安装脚本，或直接编辑装好的 unit。
+#
+# 关键：KillMode=process
+#   Type=oneshot 的脚本拉起 SnowLuma 后会退出；若用默认的 control-group，systemd 在 oneshot
+#   结束时会把整个 cgroup 的进程（包括刚拉起的 SnowLuma）一起清掉。KillMode=process 让 systemd
+#   只结束主进程（脚本本身），不误杀作为「遗留进程」继续运行的 SnowLuma。
+#
+# 如果 SnowLuma 自己就是 systemd 服务（例如 snowluma.service），请不要用这个模板去强杀它：
+#   改用安装脚本的 --service-unit snowluma.service，它会生成
+#   ExecStart=/usr/bin/systemctl restart snowluma.service 的版本（见 README）。
+[Unit]
+Description=SnowLuma daily restart (script mode, snowluma_restart.sh)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart="/opt/tmp-bot/deploy/snowluma_restart.sh" --install-dir "/opt/SnowLuma"
+# 必须：让脚本拉起的 SnowLuma 在 oneshot 退出后继续运行
+KillMode=process
+# 旧进程 SIGTERM 最多 8s + SIGKILL 确认 2s + 等 2s + 启动检查 1s + start-wait-seconds(默认 8s) + 余量
+TimeoutStartSec=120
+# 可选：自定义等待秒数（默认 8）
+# Environment=SNOWLUMA_START_WAIT_SECONDS=8
+# 可选：自定义日志/目录记录文件位置（默认都在 install 的 deploy 目录下）
+# Environment=SNOWLUMA_LOG_FILE=/var/log/snowluma_restart.log

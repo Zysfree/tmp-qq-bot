@@ -17,14 +17,14 @@
 ## 目录结构
 
 ```
-Windows版/
+机器人制作/
 ├── bot.py              # 主程序：WS 收发、命令解析、回复
 ├── tmp_api.py          # TruckersMP 官方 API 客户端
 ├── online_api.py       # 在线状态、地图定位、玩家坐标、城市反查、备用数据源
 ├── heatmap.py          # 地图图片渲染：路况玩家热度图 + 定位位置特写图（Pillow）
 ├── dashboard.py        # 服务器状态 + 在线人数趋势图渲染（Pillow）
 ├── bake_map.py         # 生成路况底图（从官方地图瓦片烘焙，联网时手动跑一次即可）
-├── config.example.json # 配置模板（复制成 config.json 再填群号 / token）
+├── config.json         # 配置（已带默认值）
 ├── requirements.txt
 ├── tests/
 │   ├── smoke_test.py       # 本地冒烟测试（假协议端）
@@ -33,17 +33,28 @@ Windows版/
 │   ├── check_server_image.py # 「服务器」「菜单」离线测试（只发图）
 │   ├── check_heat.py       # 热度图渲染测试（真实拉玩家数据出图）
 │   └── check_traffic_bot.py # 「路况s*」命令离线测试（假协议端 + 假玩家）
-├── data/               # 仓库只带下列必需数据，其余运行时自动生成
-│   ├── cities_eu.json / cities_ats.json
-│   ├── locations_ets2.json / locations_promods.json
-│   ├── map_bg_ets.jpg / map_bg_promods.jpg
-│   ├── map_meta_ets.json / map_meta_promods.json
-│   └── （运行时生成：bindings.json、map_icons/、avatars/、map_tiles/、
-│        heat_*.jpg、loc_*.jpg、server_dashboard.jpg）
+├── data/
+│   ├── bindings.json   # 运行时生成：QQ 与 TMP ID 的绑定
+│   ├── cities_eu.json  # ETS2 城市坐标（定位反查最近城市 / 地图标点）
+│   ├── cities_ats.json # ATS 城市坐标
+│   ├── icons/truck.png # 旧版定位图钉（已改为代码绘制的车辆标记，可弃用）
+│   ├── map_icons/      # 官方 POI 图标缓存（道路编号/货场/特殊地点，运行时下载）
+│   ├── avatars/        # 玩家头像缓存（定位图底部信息栏用）
+│   ├── map_bg_ets.jpg / map_bg_promods.jpg  # 路况底图（bake_map.py 生成）
+│   ├── map_meta_*.json                     # 底图裁剪范围（bake_map.py 生成）
+│   ├── heat_*.jpg      # 运行时生成：各服务器热度图
+│   ├── server_dashboard.jpg # 运行时生成：服务器状态/趋势图
+│   ├── loc_*.jpg       # 运行时生成：定位位置特写图
+│   └── map_tiles/      # 地图瓦片缓存（可删，删了自动重新下载）
+├── deploy/             # 可选：SnowLuma 每日 02:00 定时重启（见第 8 节）
+│   ├── snowluma_restart.ps1       # 核心重启脚本（识别 → 结束 → 重启 → 新 PID 校验）
+│   ├── install_snowluma_task.ps1  # 注册计划任务（管理员）
+│   ├── uninstall_snowluma_task.ps1
+│   ├── 立即重启SnowLuma.bat       # 双击立刻重启一次
+│   ├── 安装每日重启任务.bat       # 右键以管理员运行
+│   └── tests/         # 离线回归测试（临时目录 + 假 node）
 └── README.md
 ```
-
-> 仓库里没有 `config.json`（含群号 / token，不入库），首次使用从 `config.example.json` 复制。
 
 ## 1. SnowLuma 侧要确认的
 
@@ -56,15 +67,6 @@ Windows版/
 > 本程序只支持「正向连接」。如果你的 SnowLuma 只开了反向 WS（由它连你），告诉我，我再加监听模式。
 
 ## 2. 本机运行
-
-首次使用先准备配置（`config.json` 含真实群号 / token，不会进仓库）：
-
-```powershell
-copy config.example.json config.json
-# 编辑 config.json：填 group_whitelist（你的群号）和 access_token（协议端令牌）
-```
-
-依赖装好、配置填好后启动：
 
 ```powershell
 pip install -r requirements.txt
@@ -233,3 +235,111 @@ python tests/smoke_test.py        # 端到端：假协议端 + 真实 API
 
 用计划任务或 [NSSM](https://nssm.cc/) 把 `python bot.py` 包成服务；
 工作目录设为 `D:\机器人制作` 即可。不想装服务就开个窗口跑着。
+
+## 8. 定时重启 SnowLuma（可选，deploy/）
+
+给 Windows 上的 SnowLuma 加一个计划任务：**每天 02:00 关闭 SnowLuma 进程并重新启动**
+（只动 SnowLuma，不重启 QQ，也不重启机器人）。
+
+> 适用部署：登录桌面会话下运行 SnowLuma，例如 `D:\SnowLuma\node.exe index.mjs` 或双击/计划任务运行 `launcher.bat`。
+> 它只负责“定时重启”这一个动作，**不修复 SnowLuma/QQ 的兼容或收包问题**；SnowLuma 日志里的 `receive path stale`
+> 是其自带监控（约 105 秒没收到 QQ 侧包，含心跳），**不等于机器人丢消息**；是否长期启用请按实际业务决定。
+
+### 文件说明
+
+| 文件 | 作用 |
+|---|---|
+| `deploy/snowluma_restart.ps1` | 核心重启：找到 SnowLuma 进程 → 记下原启动命令 → 结束旧进程并确认退出 → 原样/备用方式重新启动 → 确认新进程存活；日志追加到 `deploy/snowluma_restart.log` |
+| `deploy/install_snowluma_task.ps1` | 注册计划任务（每天 02:00，任务名 `SnowLuma每日重启`，同名会覆盖，需要管理员） |
+| `deploy/uninstall_snowluma_task.ps1` | 卸载计划任务（不删 SnowLuma 和本目录文件） |
+| `deploy/立即重启SnowLuma.bat` | 立刻手动重启一次（如 `立即重启SnowLuma.bat -DryRun`） |
+| `deploy/安装每日重启任务.bat` | 安装/重装计划任务（右键 → 以管理员身份运行） |
+| `deploy/snowluma_path.txt` | 首次成功启动/安装后自动生成的 SnowLuma 目录记录，之后可免传 `-InstallDir`（运行产物，勿提交） |
+| `deploy/snowluma_restart.log` | 每次运行（含 `-DryRun`）追加的 UTF-8 日志（运行产物，勿提交） |
+| `deploy/tests/` | 可选离线回归测试（假 node，不碰真实 SnowLuma） |
+
+> `.ps1` 均为 **UTF-8 with BOM**（PowerShell 5.1 解析中文必需），自行修改请保留 BOM。
+> 安装计划任务需要管理员；**运行任务/手动重启**必须用启动 QQ/SnowLuma 的**同一登录用户**（不要用 SYSTEM），且该用户已登录。
+
+### 使用方法
+
+```powershell
+cd D:\机器人制作\Windows版\deploy
+
+# 1. 先预览（不真的动进程）：识别进程、打印将结束哪些 PID / 将如何启动
+powershell -NoProfile -ExecutionPolicy Bypass -File .\snowluma_restart.ps1 -DryRun -InstallDir "D:\SnowLuma"
+
+# 2. 低峰手动真实重启一次（成功后同目录生成 snowluma_path.txt，以后可省略 -InstallDir）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\snowluma_restart.ps1 -InstallDir "D:\SnowLuma"
+
+# 3. 管理员 PowerShell：安装每天 02:00 的计划任务（可用 -At "03:30" / -TaskName 自定义）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install_snowluma_task.ps1 -InstallDir "D:\SnowLuma"
+
+# 4. 验收：立刻触发一次 + 看上次结果/下次时间 + 看日志
+Start-ScheduledTask -TaskName 'SnowLuma每日重启'
+Get-ScheduledTaskInfo -TaskName 'SnowLuma每日重启' | Select-Object LastRunTime, LastTaskResult, NextRunTime
+Get-Content .\snowluma_restart.log -Encoding UTF8 -Tail 15
+
+# 5. 卸载（只移除任务）
+powershell -ExecutionPolicy Bypass -File .\uninstall_snowluma_task.ps1
+
+# 可选离线回归测试（改脚本后跑；需系统有 .NET 的 csc，不需真实 SnowLuma）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-SnowLumaRestart.ps1
+```
+
+成功日志示例：`===== SnowLuma 重启开始 (DryRun=False) =====` → `已启动：D:\SnowLuma\node.exe index.mjs` →
+`重启成功：当前进程 yyyy(node)`。`LastTaskResult=0` 只代表重启脚本成功（检测到新 SnowLuma 进程），不代表业务收发已验证；
+重启后自行确认 WebUI、OneBot WS（3001）/HTTP 端口、群里机器人是否正常。
+
+### 脚本行为
+
+1. **解析目录**：`-InstallDir` → `snowluma_path.txt` 第一行 → 从运行中的 node 进程推断；目录无效/无法确定 → 退出 **2**。
+2. **只匹配目标目录的 SnowLuma 进程**（安全边界）：可执行文件恰为 `<安装目录>\node.exe`、`<安装目录>\SnowLuma.exe`，
+   或系统 node 但命令行明确以绝对路径运行 `<安装目录>\index.mjs`；不会误杀编辑器、终端、QQ、机器人或其它 node 服务。
+3. **记录原启动命令**（exe + 参数，工作目录=安装目录），用于原样回放。
+4. **结束旧进程**最多等 8 秒确认退出；仍存活 → 日志“重启失败”、退出 **1**，**不会启动第二份**。
+5. 等 2 秒后按顺序尝试启动：原命令回放 → `launcher.bat` → 自带 `node.exe index.mjs` → `SnowLuma.exe` → 系统 `node index.mjs`；
+   全部不可用 → 退出 **3**。
+6. 等 `-StartWaitSeconds`（默认 8 秒）后重新检查，**只有出现不在旧 PID 集合里的新进程才算成功**（退出 **0**），否则退出 **1**。
+7. 每次运行（含 DryRun）写日志；成功启动后若 `snowluma_path.txt` 不存在则写入目录。
+
+**退出码**：`0` 成功 / DryRun；`1` 旧进程未退出或新进程未出现；`2` 目录无效/找不到；`3` 无可用启动方式。
+
+### 参数
+
+| 脚本 | 参数 | 默认 | 说明 |
+|---|---|---|---|
+| `snowluma_restart.ps1` | `-InstallDir` | 空 | SnowLuma 目录；不传则读配置第一行，再否则从运行中 node 推断 |
+| | `-ConfigFile` | 同目录 `snowluma_path.txt` | 保存目录的记录文件 |
+| | `-LogFile` | 同目录 `snowluma_restart.log` | 追加日志 |
+| | `-StartWaitSeconds` | `8` | 启动后等待秒数（0–300）再查新进程 |
+| | `-DryRun` | 关 | 只打印计划动作并写日志，不结束/启动进程 |
+| `install_snowluma_task.ps1` | `-TaskName` | `SnowLuma每日重启` | 任务名（同名覆盖） |
+| | `-At` | `02:00` | 每天触发时间 |
+| | `-InstallDir` | 空 | 传了会写入 `snowluma_path.txt` 并作为动作参数；不传则运行时自动识别/读配置 |
+| | `-ScriptPath` | 同目录 `snowluma_restart.ps1` | 被调用的重启脚本 |
+| | `-ConfigFile` | 同目录 `snowluma_path.txt` | 目录记录文件 |
+
+计划任务设置：当前用户、Interactive 登录类型、最高权限、`StartWhenAvailable`（错过可补跑）、`MultipleInstancesPolicy=IgnoreNew`、
+执行超时 10 分钟、电池限制不阻止启动/停止。迁移到另一台机器时不要照搬 `snowluma_path.txt`，用 `-InstallDir` 重新指定。
+
+### 排错
+
+| 症状 | 处理 |
+|---|---|
+| 退出码 2 / “未找到 SnowLuma 目录” | `-InstallDir "含 index.mjs 的目录"` 再试，或检查目录是否存在 |
+| “未发现运行中的 SnowLuma 进程（直接尝试启动）”但进程其实在 | 不是同一个登录用户/会话，或 WMI 被限制；用运行 SnowLuma 的那个用户执行，先 `Get-CimInstance Win32_Process \| ? CommandLine -match 'index.mjs'` 确认能看到进程 |
+| 退出码 1“旧进程 8 秒内未退出” | 旧进程卡死/权限不足；手动结束它再重试；不启动第二份是防重复保护 |
+| 退出码 1“未检测到新的 SnowLuma 进程” | 启动失败：看日志“原启动命令执行失败/备用启动失败”、SnowLuma 自身日志和端口；确认目录有 `launcher.bat`/`node.exe`/`index.mjs` 且系统 node 在 PATH（若用系统 node） |
+| 退出码 3 无启动方式 | 安装目录不对，或目录下没有 `launcher.bat` / `node.exe` / `SnowLuma.exe` / `index.mjs` |
+| 计划任务没执行 / 结果非 0 | `Get-ScheduledTaskInfo` 看 `LastRunTime/LastTaskResult`；确认运行用户已登录（Interactive）；看任务计划程序历史；检查 `-At` |
+| 重启后出现两份 SnowLuma | 旧进程未被识别（如不同会话/路径）；用 `Get-CimInstance Win32_Process` 查清全部 `index.mjs` 进程手动结束，确认 `-InstallDir` 与运行用户；脚本在旧进程未退出时不会启动第二份 |
+| 重启后机器人没反应 | 重启会短暂断线，机器人会重连 OneBot WS；长时间未恢复检查 SnowLuma WebUI/日志、端口 3001 及机器人自身日志 |
+
+### 注意
+
+- **只重启 SnowLuma，不动 QQ。** 若群里实际仍能及时回复，不必因 stale 反复重启；它也不保证解决 stale（根因通常是 QQ NT 与 SnowLuma 钩子接收链路/版本兼容，必要时对齐/升级版本或同时重启 QQ）。
+- 02:00 重启会断线几秒；脚本会结束目标安装目录下的**全部** SnowLuma 进程（含子进程），确认没有其它同类服务共用该目录。
+- 若 SnowLuma 由 Windows 服务 / NSSM / PM2 / 面板托管，应改用对应管理器做定时重启，**不要**用本脚本强杀其后代进程。
+- 用 `launcher.bat` 启动时脚本不结束外层 `cmd.exe`，原可见控制台可能停在 `pause`，可手动关闭；新实例由脚本隐藏启动。
+- 脚本不会修改 SnowLuma 自身文件或配置。
